@@ -1,3 +1,4 @@
+using System.Text;
 using Logomocja.Language.Lexing;
 using Logomocja.Tests.TestMocks;
 using Xunit;
@@ -10,7 +11,7 @@ public sealed class LexerSourcesAndLazinessTests
     public void ReadsLazilyWithoutConsumingRestOfStream()
     {
         var explodingReader = new ExplodingTextReader("start { np(100) }", maxAllowedReads: 12);
-        using var lexer = new Logomocja.Language.Lexing.Lexer(explodingReader);
+        var lexer = new Logomocja.Language.Lexing.Lexer(explodingReader);
 
         Token first = lexer.NextToken();
         Token second = lexer.NextToken();
@@ -28,7 +29,8 @@ public sealed class LexerSourcesAndLazinessTests
         {
             File.WriteAllText(tempFile, "start { żółw(\"Ala\").np(50) }");
 
-            using var lexer = Logomocja.Language.Lexing.Lexer.FromFile(tempFile);
+            using var reader = new StreamReader(tempFile, Encoding.UTF8);
+            var lexer = new Logomocja.Language.Lexing.Lexer(reader);
             Assert.Equal(TokenType.Start, lexer.NextToken().Type);
             Assert.Equal(TokenType.LBrace, lexer.NextToken().Type);
             Assert.Equal("żółw", lexer.NextToken().Value);
@@ -73,7 +75,8 @@ public sealed class LexerSourcesAndLazinessTests
                          }
                          """;
 
-        using var lexer = Logomocja.Language.Lexing.Lexer.FromString(program);
+        using var reader = new StringReader(program);
+        var lexer = new Logomocja.Language.Lexing.Lexer(reader);
         var tokens = new List<Token>();
 
         Token current;

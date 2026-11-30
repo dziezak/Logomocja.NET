@@ -3,22 +3,22 @@ namespace Logomocja.Language.Lexing;
 public enum TokenType
 {
     // Słowa zastrzeżone
-    Start,          // start
-    Oto,            // oto
-    Jeżeli,         // jeżeli
-    Inaczej,        // inaczej
-    Powtórz,        // powtórz
-    Wynik,          // wynik
-    Lub,            // lub
-    Oraz,           // oraz
-    Nie,            // nie
-    Prawda,         // prawda
-    Fałsz,          // fałsz
-    Run,            // Run
-    Brak,           // brak
-    Spróbuj,        // spróbuj
-    Złap,           // złap
-    Rzuć,           // rzuć
+    Start,
+    Oto,
+    Jeżeli,
+    Inaczej,
+    Powtórz,
+    Wynik,
+    Lub,
+    Oraz,
+    Nie,
+    Prawda,
+    Fałsz,
+    Run,
+    Brak,
+    Spróbuj,
+    Złap,
+    Rzuć,
 
     // Identyfikatory i literały
     Identifier,     
@@ -26,9 +26,7 @@ public enum TokenType
     String,         
 
     // Interpolacja tekstu
-    InterpolatedStringStart, // $"
-    InterpolatedText,        // fragment tekstu wewnątrz $"..." (Value = string)
-    InterpolatedStringEnd,   // zamykające "
+    InterpolatedString,
 
     // Operatory wieloznakowe
     Assign,             // <-

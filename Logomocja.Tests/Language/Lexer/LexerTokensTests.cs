@@ -1,5 +1,4 @@
 using Logomocja.Language.Lexing;
-using Xunit;
 
 namespace Logomocja.Tests.Language.Lexer;
 
@@ -7,7 +6,8 @@ public sealed class LexerTokensTests
 {
     private static List<Token> TokenizeAll(string source)
     {
-        using var lexer = Logomocja.Language.Lexing.Lexer.FromString(source);
+        using var reader = new StringReader(source);
+        var lexer = new Logomocja.Language.Lexing.Lexer(reader);
         var tokens = new List<Token>();
 
         while (true)

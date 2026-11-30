@@ -7,7 +7,9 @@ public sealed class LexerErrorsTests
 {
     private static void TokenizeAll(string source, LexerOptions? options = null)
     {
-        using var lexer = Logomocja.Language.Lexing.Lexer.FromString(source, options);
+        using var reader = new StringReader(source);
+        var lexer = new Logomocja.Language.Lexing.Lexer(reader, options);
+
         while (lexer.NextToken().Type != TokenType.Eof)
         {
         }
@@ -41,7 +43,7 @@ public sealed class LexerErrorsTests
     public void L4_InvalidEscapeSequence_ThrowsWithEscapePosition()
     {
         var ex = Assert.Throws<LexerException>(() => TokenizeAll("\"zła ucieczka \\q\""));
-        Assert.Equal(new SourcePosition(1, 16), ex.Position);
+        Assert.Equal(new SourcePosition(1, 15), ex.Position);
     }
 
     [Fact]

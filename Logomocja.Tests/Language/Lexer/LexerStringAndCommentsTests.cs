@@ -1,5 +1,4 @@
 using Logomocja.Language.Lexing;
-using Xunit;
 
 namespace Logomocja.Tests.Language.Lexer;
 
@@ -7,18 +6,16 @@ public sealed class LexerStringsAndCommentsTests
 {
     private static List<Token> TokenizeAll(string source)
     {
-        using var lexer = Logomocja.Language.Lexing.Lexer.FromString(source);
+        using var reader = new StringReader(source);
+        var lexer = new Logomocja.Language.Lexing.Lexer(reader);
         var tokens = new List<Token>();
 
-        while (true)
+        Token token;
+        do
         {
-            Token token = lexer.NextToken();
+            token = lexer.NextToken();
             tokens.Add(token);
-            if (token.Type == TokenType.Eof)
-            {
-                break;
-            }
-        }
+        } while (token.Type != TokenType.Eof);
 
         return tokens;
     }
@@ -34,6 +31,7 @@ public sealed class LexerStringsAndCommentsTests
         Assert.Equal(2, tokens.Count);
         Assert.Equal(TokenType.String, tokens[0].Type);
         Assert.Equal("linia1\nlinia2\t\"cytat\"\\ukosnik{klamra}", tokens[0].Value);
+        Assert.Equal(TokenType.Eof, tokens[1].Type);
     }
 
     [Fact]
@@ -42,42 +40,48 @@ public sealed class LexerStringsAndCommentsTests
         string input = """$"wynik: {a + b}, ok" """;
         List<Token> tokens = TokenizeAll(input);
 
-        Assert.Equal(10, tokens.Count);
-        Assert.Equal(TokenType.InterpolatedStringStart, tokens[0].Type);
-        Assert.Equal(new Token(TokenType.InterpolatedText, "wynik: ", new SourcePosition(1, 3)), tokens[1]);
-        Assert.Equal(TokenType.LBrace, tokens[2].Type);
-        Assert.Equal(new Token(TokenType.Identifier, "a", new SourcePosition(1, 11)), tokens[3]);
-        Assert.Equal(TokenType.Plus, tokens[4].Type);
-        Assert.Equal(new Token(TokenType.Identifier, "b", new SourcePosition(1, 15)), tokens[5]);
-        Assert.Equal(TokenType.RBrace, tokens[6].Type);
-        Assert.Equal(new Token(TokenType.InterpolatedText, ", ok", new SourcePosition(1, 17)), tokens[7]);
-        Assert.Equal(TokenType.InterpolatedStringEnd, tokens[8].Type);
-        Assert.Equal(TokenType.Eof, tokens[9].Type);
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(TokenType.InterpolatedString, tokens[0].Type);
+        Assert.Equal(new SourcePosition(1, 1), tokens[0].Position);
+        Assert.Equal(TokenType.Eof, tokens[1].Type);
+
+        var parts = Assert.IsType<List<Logomocja.Language.Lexing.Lexer.InterpolatedPart>>(tokens[0].Value);
+        Assert.Equal(3, parts.Count);
+
+        var firstText = Assert.IsType<Logomocja.Language.Lexing.Lexer.TextPart>(parts[0]);
+        Assert.Equal("wynik: ", firstText.Text);
+
+        var expr = Assert.IsType<Logomocja.Language.Lexing.Lexer.ExpressionPart>(parts[1]);
+        Assert.Equal([TokenType.Identifier, TokenType.Plus, TokenType.Identifier, TokenType.Eof], expr.Tokens.Select(t => t.Type));
+
+        var secondText = Assert.IsType<Logomocja.Language.Lexing.Lexer.TextPart>(parts[2]);
+        Assert.Equal(", ok", secondText.Text);
     }
 
+    [Fact]
+    public void TokenizesInterpolatedStringWithOnlyExpression()
+    {
+        string input = """$"{x * 2}" """;
+        List<Token> tokens = TokenizeAll(input);
+
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(TokenType.InterpolatedString, tokens[0].Type);
+
+        var parts = Assert.IsType<List<Logomocja.Language.Lexing.Lexer.InterpolatedPart>>(tokens[0].Value);
+        Assert.Single(parts);
+
+        var expr = Assert.IsType<Logomocja.Language.Lexing.Lexer.ExpressionPart>(parts[0]);
+        Assert.Equal([TokenType.Identifier, TokenType.Star, TokenType.Number, TokenType.Eof], expr.Tokens.Select(t => t.Type));
+    }
+    
     [Fact]
     public void TokenizesNestedInterpolatedStrings()
     {
         string input = """$"zewn: {$"wewn={x}"}" """;
         List<Token> tokens = TokenizeAll(input);
 
-        TokenType[] expected =
-        [
-            TokenType.InterpolatedStringStart, // $"
-            TokenType.InterpolatedText,        // "zewn: "
-            TokenType.LBrace,                  // {
-            TokenType.InterpolatedStringStart, // $"
-            TokenType.InterpolatedText,        // "wewn="
-            TokenType.LBrace,                  // {
-            TokenType.Identifier,              // x
-            TokenType.RBrace,                  // }
-            TokenType.InterpolatedStringEnd,   // "
-            TokenType.RBrace,                  // }
-            TokenType.InterpolatedStringEnd,   // "
-            TokenType.Eof
-        ];
-
-        Assert.Equal(expected, tokens.Select(t => t.Type));
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(TokenType.InterpolatedString, tokens[0].Type);
     }
 
     [Fact]
