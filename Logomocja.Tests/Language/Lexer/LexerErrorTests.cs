@@ -10,9 +10,7 @@ public sealed class LexerErrorsTests
         using var reader = new StringReader(source);
         var lexer = new Logomocja.Language.Lexing.Lexer(reader, options);
 
-        while (lexer.NextToken().Type != TokenType.Eof)
-        {
-        }
+        while (lexer.NextToken().Type != TokenType.Eof) { }
     }
 
     [Fact]
@@ -25,7 +23,9 @@ public sealed class LexerErrorsTests
     [Fact]
     public void L2_UnterminatedComment_ThrowsWithStartPosition()
     {
-        var ex = Assert.Throws<LexerException>(() => TokenizeAll("start\n# komentarz bez końca\n{}"));
+        var ex = Assert.Throws<LexerException>(() =>
+            TokenizeAll("start\n# komentarz bez końca\n{}")
+        );
         Assert.Equal(new SourcePosition(2, 1), ex.Position);
     }
 
@@ -55,10 +55,15 @@ public sealed class LexerErrorsTests
     [Fact]
     public void L6_ExceedingLengthLimits_ThrowsImmediately()
     {
-        var strictOptions = new LexerOptions(MaxNumberLength: 5, MaxIdentifierLength: 5, MaxStringLength: 5);
+        var strictOptions = new LexerOptions(
+            MaxNumberLength: 5,
+            MaxIdentifierLength: 5,
+            MaxStringLength: 5
+        );
 
         Assert.Throws<LexerException>(() => TokenizeAll("123456", strictOptions));
         Assert.Throws<LexerException>(() => TokenizeAll("abcdef", strictOptions));
         Assert.Throws<LexerException>(() => TokenizeAll("\"123456\"", strictOptions));
     }
 }
+

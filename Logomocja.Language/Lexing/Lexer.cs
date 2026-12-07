@@ -284,7 +284,7 @@ public sealed class Lexer : ITokenSource
 
         double value = fractionDigits == 0 ? mantissa : mantissa / Pow10(fractionDigits);
 
-        if (double.IsInfinity(value))
+        if (double.IsInfinity(value) || double.IsNaN(value))
         {
             throw new LexerException("Przekroczono zakres literału liczbowego.", startPos);
         }
