@@ -1,5 +1,6 @@
 namespace Logomocja.Language.Lexing;
 
+//popraw linie
 public sealed class SourceReader
 {
     private readonly TextReader _reader;
@@ -40,7 +41,9 @@ public sealed class SourceReader
             return '\n';
         }
 
+        //tutaj rzutujemy
         _column++;
         return current;
     }
 }
+
