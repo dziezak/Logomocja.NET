@@ -44,7 +44,7 @@ public sealed class LexerTokensTests
     {
         List<Token> tokens = TokenizeAll(keyword);
         Assert.Equal(2, tokens.Count);
-        Assert.Equal(new Token(expectedType, null, new SourcePosition(1,1)), tokens[0]);
+        Assert.Equal(new Token(expectedType, null, new SourcePosition(1, 1)), tokens[0]);
         Assert.Equal(TokenType.Eof, tokens[1].Type);
     }
 
@@ -53,6 +53,7 @@ public sealed class LexerTokensTests
     [InlineData("żółw")]
     [InlineData("GetŻółw")]
     [InlineData("zmienna_123")]
+    [InlineData("x_")]
     [InlineData("ąęćłńóśźżĄĘĆŁŃÓŚŹŻ")]
     [InlineData("run")]
     [InlineData("Start")]
@@ -60,24 +61,30 @@ public sealed class LexerTokensTests
     {
         List<Token> tokens = TokenizeAll(identifier);
         Assert.Equal(2, tokens.Count);
-        Assert.Equal(new Token(TokenType.Identifier, identifier, new SourcePosition(1,1)), tokens[0]);
+        Assert.Equal(
+            new Token(TokenType.Identifier, identifier, new SourcePosition(1, 1)),
+            tokens[0]
+        );
     }
-    
+
     [Theory]
-    [InlineData("0", 0.0)]
-    [InlineData("42", 42.0)]
-    [InlineData("3.14", 3.14)]
-    [InlineData("0.005", 0.005)]
-    public void ParsesNumbersImmediatelyToDouble(string literal, double expectedValue)
+    [InlineData("0", "0")]
+    [InlineData("42", "42")]
+    [InlineData("3.14", "3.14")]
+    [InlineData("0.005", "0.005")]
+    public void ParsesNumbersImmediatelyToDecimal(string literal, string expectedDecimal)
     {
         List<Token> tokens = TokenizeAll(literal);
 
         Assert.Equal(2, tokens.Count);
         Assert.Equal(TokenType.Number, tokens[0].Type);
-        Assert.IsType<double>(tokens[0].Value);
-        Assert.Equal(expectedValue, (double)tokens[0].Value!, precision: 10);
+        Assert.IsType<decimal>(tokens[0].Value);
+        Assert.Equal(
+            decimal.Parse(expectedDecimal, System.Globalization.CultureInfo.InvariantCulture),
+            (decimal)tokens[0].Value!
+        );
     }
-    
+
     [Fact]
     public void UnaryMinusIsSeparateTokenFromNumber()
     {
@@ -85,9 +92,9 @@ public sealed class LexerTokensTests
 
         Assert.Equal(3, tokens.Count);
         Assert.Equal(new Token(TokenType.Minus, new SourcePosition(1, 1)), tokens[0]);
-        Assert.Equal(new Token(TokenType.Number, 15.5, new SourcePosition(1, 2)), tokens[1]);
+        Assert.Equal(new Token(TokenType.Number, 15.5m, new SourcePosition(1, 2)), tokens[1]);
     }
-    
+
     [Theory]
     [InlineData("x<-10")]
     [InlineData("x <- 10")]
@@ -102,9 +109,9 @@ public sealed class LexerTokensTests
         Assert.Equal("x", tokens[0].Value);
         Assert.Equal(TokenType.Assign, tokens[1].Type);
         Assert.Equal(TokenType.Number, tokens[2].Type);
-        Assert.Equal(10.0, tokens[2].Value);
+        Assert.Equal(10m, tokens[2].Value);
     }
-    
+
     [Fact]
     public void RecognizesAllOperatorsAndDelimiters()
     {
@@ -133,9 +140,49 @@ public sealed class LexerTokensTests
             TokenType.LBrace,
             TokenType.RBrace,
             TokenType.Comma,
-            TokenType.Eof
+            TokenType.Eof,
         ];
 
         Assert.Equal(expectedTypes, tokens.Select(t => t.Type));
+    }
+
+    [Theory]
+    [InlineData("79228162514264337593543950335")]
+    [InlineData("0.0000000000000000000000000001")] // 28 miejsc po przecinku
+    public void NumberAtDecimalLimit_IsParsed(string literal)
+    {
+        var options = new LexerOptions(MaxNumberLength: 40);
+        using var reader = new StringReader(literal);
+        var lexer = new Logomocja.Language.Lexing.Lexer(reader, options);
+
+        Token token = lexer.NextToken();
+
+        Assert.Equal(TokenType.Number, token.Type);
+        Assert.IsType<decimal>(token.Value);
+        Assert.Equal(
+            decimal.Parse(literal, System.Globalization.CultureInfo.InvariantCulture),
+            (decimal)token.Value!
+        );
+        Assert.Equal(TokenType.Eof, lexer.NextToken().Type);
+    }
+
+    [Theory]
+    [InlineData("123 abc")]
+    [InlineData("123+abc")]
+    [InlineData("np(10)")]
+    [InlineData("12,5")]
+    public void NumberFollowedBySeparator_IsNotAnError(string source)
+    {
+        //to nie rzuca bledem
+        TokenizeAll(source);
+    }
+
+    [Theory]
+    [InlineData("0.007")]
+    [InlineData("0.05")]
+    [InlineData("0.0")]
+    public void ZerosAfterDecimalPoint_AreAllowed(string source)
+    {
+        TokenizeAll(source);
     }
 }

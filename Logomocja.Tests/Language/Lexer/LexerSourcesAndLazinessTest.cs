@@ -22,7 +22,7 @@ public sealed class LexerSourcesAndLazinessTests
     }
 
     [Fact]
-    public void ReadsFromFileWithUtf8Characters()
+    public void ReadsFromFileWithUtf8ChLezaracters()
     {
         string tempFile = Path.GetTempFileName();
         try
@@ -40,7 +40,7 @@ public sealed class LexerSourcesAndLazinessTests
             Assert.Equal(TokenType.Dot, lexer.NextToken().Type);
             Assert.Equal("np", lexer.NextToken().Value);
             Assert.Equal(TokenType.LParen, lexer.NextToken().Type);
-            Assert.Equal(50.0, lexer.NextToken().Value);
+            Assert.Equal(50m, lexer.NextToken().Value);
             Assert.Equal(TokenType.RParen, lexer.NextToken().Type);
             Assert.Equal(TokenType.RBrace, lexer.NextToken().Type);
             Assert.Equal(TokenType.Eof, lexer.NextToken().Type);
@@ -59,21 +59,21 @@ public sealed class LexerSourcesAndLazinessTests
     public void TokenizesCompleteProgramWithExceptionsAndNullOperators()
     {
         string program = """
-                         oto pobierz(t, i) {
-                             jeżeli (i < 0) {
-                                 rzuć $"Błędny indeks: {i}"
-                             }
-                             wynik t?.na(i) ?? -1
-                         }
+            oto pobierz(t, i) {
+                jeżeli (i < 0) {
+                    rzuć "Błędny indeks"
+                }
+                wynik t?.na(i) ?? -1
+            }
 
-                         start {
-                             spróbuj {
-                                 w <- pobierz(brak, 0)
-                             } złap (e) {
-                                 pisz(e)
-                             }
-                         }
-                         """;
+            start {
+                spróbuj {
+                    w <- pobierz(brak, 0)
+                } złap (e) {
+                    pisz(e)
+                }
+            }
+            """;
 
         using var reader = new StringReader(program);
         var lexer = new Logomocja.Language.Lexing.Lexer(reader);

@@ -32,8 +32,13 @@ public sealed class LexerErrorsTests
     [Theory]
     [InlineData("@")]
     [InlineData("$x")]
+    [InlineData("$")]
     [InlineData("?x")]
     [InlineData("12.")]
+    [InlineData("1.")]
+    [InlineData("12.np(101000)")]
+    [InlineData("007")]
+    [InlineData("_x")]
     public void L3_UnrecognizedCharacterOrMalformedNumber_ThrowsLexerException(string invalidCode)
     {
         Assert.Throws<LexerException>(() => TokenizeAll(invalidCode));
@@ -47,13 +52,7 @@ public sealed class LexerErrorsTests
     }
 
     [Fact]
-    public void L5_UnterminatedInterpolatedString_ThrowsLexerException()
-    {
-        Assert.Throws<LexerException>(() => TokenizeAll("$\"wynik: {1 + 2"));
-    }
-
-    [Fact]
-    public void L6_ExceedingLengthLimits_ThrowsImmediately()
+    public void L5_ExceedingLengthLimits_ThrowsImmediately()
     {
         var strictOptions = new LexerOptions(
             MaxNumberLength: 5,
@@ -65,5 +64,43 @@ public sealed class LexerErrorsTests
         Assert.Throws<LexerException>(() => TokenizeAll("abcdef", strictOptions));
         Assert.Throws<LexerException>(() => TokenizeAll("\"123456\"", strictOptions));
     }
-}
 
+    [Theory]
+    [InlineData("79228162514264337593543950336")] // decimal.MaxValue + 1
+    [InlineData("99999999999999999999999999999")] // 29 dziewiątek (> MaxValue)
+    [InlineData("0.00000000000000000000000000001")] // 29 miejsc ułamka (underflow do 0m)
+    public void NumberBeyondDecimalLimit_Throws(string literal)
+    {
+        var options = new LexerOptions(MaxNumberLength: 40);
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll(literal, options));
+        Assert.Equal(new SourcePosition(1, 1), ex.Position);
+    }
+
+    [Theory]
+    [InlineData("123abc", 1, 4)]
+    [InlineData("1e5", 1, 2)]
+    [InlineData("12_000", 1, 3)]
+    [InlineData("3.14x", 1, 5)]
+    [InlineData("0a", 1, 2)]
+    [InlineData("5żółw", 1, 2)]
+    public void NumberGluedToIdentifier_ThrowsAtOffendingCharacter(
+        string source,
+        int line,
+        int column
+    )
+    {
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll(source));
+        Assert.Equal(new SourcePosition(line, column), ex.Position);
+    }
+
+    [Theory]
+    [InlineData("007", 1, 1)]
+    [InlineData("00", 1, 1)]
+    [InlineData("00.5", 1, 1)]
+    [InlineData("x <- 01", 1, 6)]
+    public void LeadingZero_ThrowsAtLiteralStart(string source, int line, int column)
+    {
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll(source));
+        Assert.Equal(new SourcePosition(line, column), ex.Position);
+    }
+}

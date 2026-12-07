@@ -1,11 +1,13 @@
 namespace Logomocja.Language.Lexing;
 
-//popraw linie
 public sealed class SourceReader
 {
     private readonly TextReader _reader;
     private int _line = 1;
     private int _column = 1;
+    private bool _started;
+    private bool _pendingNewLine;
+    private bool _skipLf;
 
     public SourceReader(TextReader reader)
     {
@@ -13,37 +15,60 @@ public sealed class SourceReader
     }
 
     public SourcePosition Position => new(_line, _column);
+    public char Current { get; private set; }
+    public bool IsAtEnd { get; private set; }
 
-    public int Read()
+    public bool NextMove()
     {
-        int current = _reader.Read();
-        if (current == -1)
+        if (IsAtEnd)
         {
-            return -1;
+            return false;
         }
 
-        if (current == '\r')
+        int raw = _reader.Read();
+        if (_skipLf)
         {
-            if (_reader.Peek() == '\n')
+            _skipLf = false;
+            if (raw == '\n')
             {
-                _reader.Read();
+                raw = _reader.Read();
             }
-
-            _line++;
-            _column = 1;
-            return '\n';
         }
 
-        if (current == '\n')
+        AdvancePosition();
+
+        if (raw == -1)
+        {
+            IsAtEnd = true;
+            Current = '\0';
+            return false;
+        }
+
+        _started = true;
+
+        if (raw is '\r' or '\n')
+        {
+            _skipLf = raw == '\r';
+            _pendingNewLine = true;
+            Current = '\n';
+            return true;
+        }
+
+        Current = (char)raw;
+        return true;
+    }
+
+    private void AdvancePosition()
+    {
+        if (_pendingNewLine)
         {
             _line++;
             _column = 1;
-            return '\n';
+            _pendingNewLine = false;
         }
-
-        //tutaj rzutujemy
-        _column++;
-        return current;
+        else if (_started)
+        {
+            _column++;
+        }
     }
 }
-
