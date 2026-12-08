@@ -220,4 +220,52 @@ public sealed class LexerTokensTests
         Assert.Equal(new Token(TokenType.Identifier, "x", new SourcePosition(1, 6)), tokens[1]);
         Assert.Equal(TokenType.Eof, tokens[2].Type);
     }
+
+    [Theory]
+    [InlineData("$\"\"", "")]
+    [InlineData("$\"witaj\"", "witaj")]
+    [InlineData("$\"x = {x}\"", "x = {x}")]
+    [InlineData("$\"a + b = {a + b * 2}\"", "a + b = {a + b * 2}")]
+    [InlineData("$\"linia1\\nlinia2\\t\\\"ok\\\"\\\\\"", "linia1\\nlinia2\\t\\\"ok\\\"\\\\")]
+    [InlineData("$\"klamry \\{ i \\} oraz {x}\"", "klamry \\{ i \\} oraz {x}")]
+    [InlineData("$\"wielolinijkowy\ntekst {x}\"", "wielolinijkowy\ntekst {x}")]
+    public void RecognizesInterpolatedStrings_PreservingRawContentAndEscapes(string source, string expectedRaw)
+    {
+        List<Token> tokens = TokenizeAll(source);
+
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(new Token(TokenType.InterpolatedString, expectedRaw, new SourcePosition(1, 1)), tokens[0]);
+        Assert.Equal(TokenType.Eof, tokens[1].Type);
+    }
+
+    [Fact]
+    public void InterpolatedStringFollowedByOtherTokens_TracksPositionsAccurately()
+    {
+        List<Token> tokens = TokenizeAll("x <- $\"wynik: {y}\" + 1");
+
+        Assert.Equal(6, tokens.Count);
+        Assert.Equal(new Token(TokenType.Identifier, "x", new SourcePosition(1, 1)), tokens[0]);
+        Assert.Equal(new Token(TokenType.Assign, new SourcePosition(1, 3)), tokens[1]);
+        Assert.Equal(new Token(TokenType.InterpolatedString, "wynik: {y}", new SourcePosition(1, 6)), tokens[2]);
+        Assert.Equal(new Token(TokenType.Plus, new SourcePosition(1, 20)), tokens[3]);
+        Assert.Equal(new Token(TokenType.Number, 1m, new SourcePosition(1, 22)), tokens[4]);
+        Assert.Equal(TokenType.Eof, tokens[5].Type);
+    }
+
+    [Fact]
+    public void InterpolatedString_KeepsRawContentWithEscapes()
+    {
+        List<Token> tokens = TokenizeAll("$\"k = {k}, \\{x\\}\"");
+
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(new Token(TokenType.InterpolatedString, "k = {k}, \\{x\\}", new SourcePosition(1, 1)), tokens[0]);
+    }
+
+    [Fact]
+    public void InterpolatedString_EscapedQuoteDoesNotEndString()
+    {
+        List<Token> tokens = TokenizeAll("$\"a\\\"b\"");
+
+        Assert.Equal("a\\\"b", tokens[0].Value);
+    }
 }

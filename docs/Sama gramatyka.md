@@ -28,7 +28,7 @@ po_identyfikatorze      = "<-" , wyrażenie
 instrukcja_warunkowa    = "jeżeli" , "(" , wyrażenie, ")" , blok , [ "inaczej" , ( blok | instrukcja_warunkowa ) ] ;
 pętla_powtórz           = "powtórz" ,  "(" , wyrażenie, ")" , blok ;
 instrukcja_próby        = "spróbuj", blok, "złap", "(", identyfikator, ")", blok ;
-instrukcja_rzutu        = "rzut" , wyrażenie ;
+instrukcja_rzutu        = "rzuć" , wyrażenie ;
 przerwanie     = "przerwji" ;
 kontynuacja    = "kontynuuj" ;
 

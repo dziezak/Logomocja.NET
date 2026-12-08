@@ -153,4 +153,30 @@ public sealed class LexerErrorsTests
         var ex = Assert.Throws<LexerException>(() => TokenizeAll("123.4", options));
         Assert.Equal(new SourcePosition(1, 1), ex.Position);
     }
+
+    [Theory]
+    [InlineData("$", 1, 1)]
+    [InlineData("$ ", 1, 1)]
+    [InlineData("$x", 1, 1)]
+    [InlineData("$\"niezamknięty", 1, 1)]
+    [InlineData("$\"niezamknięty {x}", 1, 1)]
+    [InlineData("$\"kończy się ucieczką \\", 1, 1)]
+    [InlineData("$\"zła ucieczka \\q\"", 1, 16)]
+    [InlineData("$\"witaj {GetŻółw(\"Ala\")}", 1, 22)]
+    public void InvalidInterpolatedString_ThrowsLexerExceptionAtExpectedPosition(
+        string source,
+        int expectedLine,
+        int expectedColumn)
+    {
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll(source));
+        Assert.Equal(new SourcePosition(expectedLine, expectedColumn), ex.Position);
+    }
+
+    [Fact]
+    public void InterpolatedStringExceedingMaxLength_ThrowsLexerException()
+    {
+        var options = new LexerOptions(MaxStringLength: 5);
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll("$\"123456\"", options));
+        Assert.Equal(new SourcePosition(1, 1), ex.Position);
+    }
 }

@@ -23,9 +23,9 @@ public enum TokenType
     Kontynuuj,
 
     // Identyfikatory i literały
-    Identifier,     
-    Number,         
-    String,         
+    Identifier,
+    Number,
+    String,
 
     // Interpolacja tekstu
     InterpolatedString,

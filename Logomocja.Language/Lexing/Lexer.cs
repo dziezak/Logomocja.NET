@@ -64,6 +64,7 @@ public sealed class Lexer : ITokenSource
         SkipTrivia();
         SourcePosition startPos = _reader.Position;
         return TryReadEof(startPos)
+            ?? TryReadInterpolatedString(startPos)
             ?? TryReadString(startPos)
             ?? TryReadNumber(startPos)
             ?? TryReadIdentifierOrKeyword(startPos)
@@ -168,23 +169,78 @@ public sealed class Lexer : ITokenSource
             throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", stringStartPos);
         }
 
-        char resolved = _reader.Current switch
-        {
-            '"' => '"',
-            '\\' => '\\',
-            'r' => '\r',
-            'n' => '\n',
-            't' => '\t',
-            '{' => '{',
-            '}' => '}',
-            var bad => throw new LexerException(
-                $"Nieznana sekwencja ucieczki '\\{bad}'.",
+        char resolved = 
+            StringEscapes.TryResolve(_reader.Current)
+            ?? throw new LexerException(
+                $"Nieznana sekwencja ucieczki '\\{_reader.Current}'.",
                 escapePos
-            ),
-        };
+            );
 
         _reader.NextMove();
         return resolved;
+    }
+
+    private Token? TryReadInterpolatedString(SourcePosition startPos)
+    {
+        if (_reader.Current != '$')
+        {
+            return null;
+        }
+
+        _reader.NextMove();
+        if (_reader.Current != '"')
+        {
+            throw new LexerException("Oczekiwano '\"' po znaku '$'.", startPos);
+        }
+        
+        _reader.NextMove();
+        string raw = ReadRawInterpolatedContent(startPos);
+        _reader.NextMove();
+        return new Token(TokenType.InterpolatedString, raw, startPos);
+    }
+
+    private string ReadRawInterpolatedContent(SourcePosition startPos)
+    {
+        _buffer.Clear();
+        while (!_reader.IsAtEnd && _reader.Current != '"')
+        {
+            if (_reader.Current == '\\')
+            {
+                AppendRawEscape(startPos);
+            }
+            else
+            {
+                AppendToStringBuffer(_reader.Current, startPos);
+                _reader.NextMove();
+            }
+        }
+
+        if (_reader.IsAtEnd)
+        {
+            throw new LexerException("Niezamknięty tekst interpolowany rozpoczęty tutaj.", startPos);
+        }
+
+        return _buffer.ToString();
+    }
+
+    private void AppendRawEscape(SourcePosition stringStartPos)
+    {
+        SourcePosition escapePos = _reader.Position;
+        AppendToStringBuffer('\\', stringStartPos);
+        _reader.NextMove();
+
+        if (_reader.IsAtEnd)
+        {
+            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", stringStartPos);
+        }
+
+        if (StringEscapes.TryResolve(_reader.Current) is null)
+        {
+            throw new LexerException($"Nieznana sekwencja ucieczki '\\{_reader.Current}'.", escapePos);
+        }
+
+        AppendToStringBuffer(_reader.Current, stringStartPos);
+        _reader.NextMove();
     }
 
     private void AppendToStringBuffer(char c, SourcePosition startPos)
