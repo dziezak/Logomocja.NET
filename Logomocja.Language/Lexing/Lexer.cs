@@ -1,41 +1,65 @@
 using System.Text;
+using System.Collections;
 
 namespace Logomocja.Language.Lexing;
 
 public sealed class Lexer : ITokenSource
 {
-    private static readonly (string Text, TokenType Type)[] Keywords =
-    [
-        ("start", TokenType.Start),
-        ("oto", TokenType.Oto),
-        ("jeżeli", TokenType.Jeżeli),
-        ("inaczej", TokenType.Inaczej),
-        ("powtórz", TokenType.Powtórz),
-        ("wynik", TokenType.Wynik),
-        ("lub", TokenType.Lub),
-        ("oraz", TokenType.Oraz),
-        ("nie", TokenType.Nie),
-        ("prawda", TokenType.Prawda),
-        ("fałsz", TokenType.Fałsz),
-        ("Run", TokenType.Run),
-        ("brak", TokenType.Brak),
-        ("spróbuj", TokenType.Spróbuj),
-        ("złap", TokenType.Złap),
-        ("rzuć", TokenType.Rzuć),
-    ];
+    private static readonly Dictionary<string, TokenType> Keywords = new (StringComparer.Ordinal)
+    {
+        ["start"] = TokenType.Start,
+        ["oto"] = TokenType.Oto,
+        ["jeżeli"] = TokenType.Jeżeli,
+        ["inaczej"] = TokenType.Inaczej,
+        ["powtórz"] = TokenType.Powtórz,
+        ["wynik"] = TokenType.Wynik,
+        ["lub"] = TokenType.Lub,
+        ["oraz"] = TokenType.Oraz,
+        ["nie"] = TokenType.Nie,
+        ["prawda"] = TokenType.Prawda,
+        ["fałsz"] = TokenType.Fałsz,
+        ["Run"] = TokenType.Run,
+        ["brak"] = TokenType.Brak,
+        ["spróbuj"] = TokenType.Spróbuj,
+        ["złap"] = TokenType.Złap,
+        ["rzuć"] = TokenType.Rzuć,
+        ["przerwji"] = TokenType.Przerwji,
+        ["kontynuuj"] = TokenType.Kontynuuj,
+        
+    };
 
     private readonly SourceReader _reader;
     private readonly LexerOptions _options;
     private readonly StringBuilder _buffer = new();
+    private LexerException? _failure;
 
     public Lexer(TextReader reader, LexerOptions? options = null)
     {
+        _failure = null;
         _reader = new SourceReader(reader);
         _options = options ?? LexerOptions.Default;
         _reader.NextMove();
     }
 
     public Token NextToken()
+    {
+        if (_failure is not null)
+        {
+            throw _failure;
+        }
+
+        try
+        {
+            return ReadToken();
+        }
+        catch (LexerException ex)
+        {
+            _failure = ex;
+            throw;
+        }
+    }
+
+    public Token ReadToken()
     {
         SkipTrivia();
         SourcePosition startPos = _reader.Position;
@@ -44,7 +68,7 @@ public sealed class Lexer : ITokenSource
             ?? TryReadNumber(startPos)
             ?? TryReadIdentifierOrKeyword(startPos)
             ?? ReadOperatorOrDelimiter(startPos)
-            ?? throw new LexerException($"nierozpoznany znak '{_reader.Current}'.", startPos);
+            ?? throw new LexerException($"Nierozpoznany znak '{_reader.Current}'.", startPos);
     }
 
     private Token? TryReadEof(SourcePosition startPos)
@@ -289,20 +313,7 @@ public sealed class Lexer : ITokenSource
         return count;
     }
 
-    private static bool IsIdentifierPart(char c) => char.IsLetterOrDigit(c) || c == '_';
-
-    private static TokenType? TryMatchKeyword(string word)
-    {
-        for (int i = 0; i < Keywords.Length; i++)
-        {
-            if (string.Equals(Keywords[i].Text, word, StringComparison.Ordinal))
-            {
-                return Keywords[i].Type;
-            }
-        }
-
-        return null;
-    }
+    private static bool IsIdentifierPart(char c) => char.IsLetter(c) || char.IsAsciiDigit(c) || c == '_';
 
     private Token? TryReadIdentifierOrKeyword(SourcePosition startPos)
     {
@@ -326,57 +337,39 @@ public sealed class Lexer : ITokenSource
         }
 
         string word = _buffer.ToString();
-        TokenType? keywordType = TryMatchKeyword(word);
-        if (keywordType is not null)
-        {
-            return new Token(keywordType.Value, startPos);
-        }
-
-        return new Token(TokenType.Identifier, word, startPos);
+        return Keywords.TryGetValue(word, out TokenType keywordType)
+            ? new Token(keywordType, startPos)
+            : new Token(TokenType.Identifier, word, startPos);
     }
+
+    private static readonly Dictionary<char, TokenType> SingleCharTokens = new()
+    {
+        ['+'] = TokenType.Plus,
+        ['-'] = TokenType.Minus,
+        ['*'] = TokenType.Star,
+        ['/'] = TokenType.Slash,
+        ['%'] = TokenType.Percent,
+        ['='] = TokenType.Equal,
+        ['.'] = TokenType.Dot,
+        ['('] = TokenType.LParen,
+        [')'] = TokenType.RParen,
+        [','] = TokenType.Comma,
+        ['{'] = TokenType.LBrace,
+        ['}'] = TokenType.RBrace,
+    };
 
     private Token? ReadOperatorOrDelimiter(SourcePosition startPos)
     {
         char current = _reader.Current;
+
+        if (SingleCharTokens.TryGetValue(current, out TokenType singleType))
+        {
+            _reader.NextMove();
+            return new Token(singleType, startPos);
+        }
+
         switch (current)
         {
-            case '+':
-                _reader.NextMove();
-                return new Token(TokenType.Plus, startPos);
-            case '-':
-                _reader.NextMove();
-                return new Token(TokenType.Minus, startPos);
-            case '*':
-                _reader.NextMove();
-                return new Token(TokenType.Star, startPos);
-            case '/':
-                _reader.NextMove();
-                return new Token(TokenType.Slash, startPos);
-            case '%':
-                _reader.NextMove();
-                return new Token(TokenType.Percent, startPos);
-            case '=':
-                _reader.NextMove();
-                return new Token(TokenType.Equal, startPos);
-            case '.':
-                _reader.NextMove();
-                return new Token(TokenType.Dot, startPos);
-            case '(':
-                _reader.NextMove();
-                return new Token(TokenType.LParen, startPos);
-            case ')':
-                _reader.NextMove();
-                return new Token(TokenType.RParen, startPos);
-            case ',':
-                _reader.NextMove();
-                return new Token(TokenType.Comma, startPos);
-            case '{':
-                _reader.NextMove();
-                return new Token(TokenType.LBrace, startPos);
-            case '}':
-                _reader.NextMove();
-                return new Token(TokenType.RBrace, startPos);
-
             case '<':
                 _reader.NextMove();
                 if (_reader.Current == '-')

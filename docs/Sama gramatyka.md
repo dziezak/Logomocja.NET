@@ -7,12 +7,14 @@ lista_parametrów        = [identyfikator , { ",", identyfikator } ] ;
 
 blok                    = "{" , { instrukcja } , "}" ;
 instrukcja              = instrukcja_id
-						| instrukcja_warunkowa
-						| pętla_powtórz
-						| instrukcja_próby
-						| instrukcja_rzutu
-						| powrót;
-						
+      | instrukcja_warunkowa
+      | pętla_powtórz
+      | instrukcja_próby
+      | instrukcja_rzutu
+      | powrót
+      | przerwanie
+      | kontynuacja ;
+      
 instrukcja_id           = identyfikator, po_identyfikatorze ;
 po_identyfikatorze      = "<-" , wyrażenie
                         | argumenty, [ łańcuch ]
@@ -27,6 +29,8 @@ instrukcja_warunkowa    = "jeżeli" , "(" , wyrażenie, ")" , blok , [ "inaczej"
 pętla_powtórz           = "powtórz" ,  "(" , wyrażenie, ")" , blok ;
 instrukcja_próby        = "spróbuj", blok, "złap", "(", identyfikator, ")", blok ;
 instrukcja_rzutu        = "rzut" , wyrażenie ;
+przerwanie     = "przerwji" ;
+kontynuacja    = "kontynuuj" ;
 
 powrót                  = "wynik" , wyrażenie ;
 argumenty               = "(", [ lista_argumentów ], ")" ;
@@ -46,11 +50,11 @@ domyślna                = czynnik, { "??", [ "-" ], czynnik } ;
 czynnik                 = podstawowy, {część_metody};
 część_metody            = ("." | "?." ), identyfikator, argumenty ;
 podstawowy              = liczba
-						| tekst
-						| tekst_interpolowany
-						| "prawda" | "fałsz" | "brak"
-						| identyfikator, [ argumenty ]
-						| "(" , wyrażenie , ")" ;
+      | tekst
+      | tekst_interpolowany
+      | "prawda" | "fałsz" | "brak"
+      | identyfikator, [ argumenty ]
+      | "(" , wyrażenie , ")" ;
 
 operator_porównania     = "=" | "<>" | "<" | ">" | "<=" | ">=" ;
 
@@ -72,30 +76,27 @@ biały_znak              = " " | "\t" | "\n" | "\r" ;
 słowo_zastrzeżone = "start" | "oto" | "jeżeli" | "inaczej" | "powtórz" | "wynik" | "lub" | "oraz" | "nie" | "prawda" | "fałsz" |  "Run" | "brak" | "spróbuj" | "złap" | "rzuć";
 ```
 
-
-
 ```
 start {
-	a = żółw("Stefan")
-	y = żółw("Felek", x)
-	z = żółw("Felek1", pos(5, 6), heading, Kolor(0, 0, 0))
-	
-	spróbuj
-	{
-		x = GetŻółw("Stefan")
-	}
-	złap(e){
-		pisz(e)
-	}
-	
-	x.np(100)
-	x.Run()
-	{
-		np(100)
-	}
-	
-	k = 10
-	pisz($"k = {k}")
+ a <- żółw("Stefan")
+ y <- żółw("Felek", x)
+ z <- żółw("Felek1", pos(5, 6), heading, Kolor(0, 0, 0))
+ 
+ spróbuj
+ {
+  x <- GetŻółw("Stefan")
+ }
+ złap(e){
+  pisz(e)
+ }
+ 
+ x.np(100)
+ x.Run()
+ {
+  np(100)
+ }
+ 
+ k = 10
+ pisz($"k = {k}")
 }
 ```
-

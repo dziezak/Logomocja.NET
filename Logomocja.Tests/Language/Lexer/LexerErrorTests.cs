@@ -1,4 +1,5 @@
 using Logomocja.Language.Lexing;
+using Logomocja.Tests.TestMocks;
 using Xunit;
 
 namespace Logomocja.Tests.Language.Lexer;
@@ -23,9 +24,7 @@ public sealed class LexerErrorsTests
     [Fact]
     public void L2_UnterminatedComment_ThrowsWithStartPosition()
     {
-        var ex = Assert.Throws<LexerException>(() =>
-            TokenizeAll("start\n# komentarz bez końca\n{}")
-        );
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll("start\n# komentarz bez końca\n{}"));
         Assert.Equal(new SourcePosition(2, 1), ex.Position);
     }
 
@@ -102,5 +101,56 @@ public sealed class LexerErrorsTests
     {
         var ex = Assert.Throws<LexerException>(() => TokenizeAll(source));
         Assert.Equal(new SourcePosition(line, column), ex.Position);
+    }
+
+    [Fact]
+    public void AfterLexerException_NextTokenRethrowsSameException()
+    {
+        using var reader = new StringReader("x @ y");
+        var lexer = new Logomocja.Language.Lexing.Lexer(reader);
+
+        lexer.NextToken();
+        var first = Assert.Throws<LexerException>(() => lexer.NextToken());
+        var second = Assert.Throws<LexerException>(() => lexer.NextToken());
+
+        Assert.Same(first, second);
+        Assert.Equal(new SourcePosition(1, 3), second.Position);
+    }
+
+    [Fact]
+    public void AfterLexerException_DoesNotReadMoreFromSource()
+    {
+        var exploding = new ExplodingTextReader("@abc", maxAllowedReads: 2);
+        var lexer = new Logomocja.Language.Lexing.Lexer(exploding);
+
+        Assert.Throws<LexerException>(() => lexer.NextToken());
+        int readsAfterFirstFailure = exploding.ReadsCount;
+
+        Assert.Throws<LexerException>(() => lexer.NextToken());
+        Assert.Equal(readsAfterFirstFailure, exploding.ReadsCount);
+    }
+
+    [Fact]
+    public void IdentifierExceedingMaxLength_ThrowsLexerException()
+    {
+        var options = new LexerOptions(MaxIdentifierLength: 5);
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll("abcdef", options));
+        Assert.Equal(new SourcePosition(1, 1), ex.Position);
+    }
+
+    [Fact]
+    public void StringExceedingMaxLength_ThrowsLexerException()
+    {
+        var options = new LexerOptions(MaxStringLength: 4);
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll("\"12345\"", options));
+        Assert.Equal(new SourcePosition(1, 1), ex.Position);
+    }
+
+    [Fact]
+    public void NumberWithDotAtExactMaxNumberLength_ThrowsLexerException()
+    {
+        var options = new LexerOptions(MaxNumberLength: 3);
+        var ex = Assert.Throws<LexerException>(() => TokenizeAll("123.4", options));
+        Assert.Equal(new SourcePosition(1, 1), ex.Position);
     }
 }

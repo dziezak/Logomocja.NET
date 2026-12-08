@@ -40,6 +40,8 @@ public sealed class LexerTokensTests
     [InlineData("spróbuj", TokenType.Spróbuj)]
     [InlineData("złap", TokenType.Złap)]
     [InlineData("rzuć", TokenType.Rzuć)]
+    [InlineData("przerwji", TokenType.Przerwji)]
+    [InlineData("kontynuuj", TokenType.Kontynuuj)]
     public void RecognizesAllReservedKeywords(string keyword, TokenType expectedType)
     {
         List<Token> tokens = TokenizeAll(keyword);
@@ -184,5 +186,38 @@ public sealed class LexerTokensTests
     public void ZerosAfterDecimalPoint_AreAllowed(string source)
     {
         TokenizeAll(source);
+    }
+
+    [Theory]
+    [InlineData("x < -10", 1, 3, 1, 5, 1, 6)]
+    [InlineData("x < - 10", 1, 3, 1, 5, 1, 7)]
+    [InlineData("x< -10", 1, 2, 1, 4, 1, 5)]
+    [InlineData("x< - 10", 1, 2, 1, 4, 1, 6)]
+    public void LessThanFollowedByMinus_TokenizesAsSeparateTokens_NotAssign(
+        string source,
+        int lessLine, int lessCol,
+        int minusLine, int minusCol,
+        int numLine, int numCol
+    )
+    {
+        List<Token> tokens = TokenizeAll(source);
+
+        Assert.Equal(5, tokens.Count);
+        Assert.Equal(new Token(TokenType.Identifier, "x", new SourcePosition(1, 1)), tokens[0]);
+        Assert.Equal(new Token(TokenType.Less, new SourcePosition(lessLine, lessCol)), tokens[1]);
+        Assert.Equal(new Token(TokenType.Minus, new SourcePosition(minusLine, minusCol)), tokens[2]);
+        Assert.Equal(new Token(TokenType.Number, 10m, new SourcePosition(numLine, numCol)), tokens[3]);
+        Assert.Equal(TokenType.Eof, tokens[4].Type);
+    }
+
+    [Fact]
+    public void EmojiInString_CountsAsTwoUtf16CodeUnits()
+    {
+        List<Token> tokens = TokenizeAll("\"😀\" x");
+
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(new Token(TokenType.String, "😀", new SourcePosition(1, 1)), tokens[0]);
+        Assert.Equal(new Token(TokenType.Identifier, "x", new SourcePosition(1, 6)), tokens[1]);
+        Assert.Equal(TokenType.Eof, tokens[2].Type);
     }
 }

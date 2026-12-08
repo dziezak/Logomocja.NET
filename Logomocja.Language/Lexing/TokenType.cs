@@ -19,6 +19,8 @@ public enum TokenType
     Spróbuj,
     Złap,
     Rzuć,
+    Przerwji,
+    Kontynuuj,
 
     // Identyfikatory i literały
     Identifier,     

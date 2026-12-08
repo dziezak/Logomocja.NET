@@ -8,4 +8,11 @@ public sealed class LexerException : Exception
     {
         Position = position;
     }
+
+    public LexerException(string message, SourcePosition position, Exception? innerException)
+        : base($"Błąd leksykalny ({position}): {message}", innerException)
+    {
+        Position = position;
+    }
+
 }
