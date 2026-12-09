@@ -12,24 +12,28 @@ public sealed record AssignmentStatement(string Name, Expression Value, SourcePo
 public sealed record CallStatement(CallExpression Call, SourcePosition Position): Statement(Position);
 
 // x.Run() { ... }
-public sealed record RunStatement(Expression Target, Block Body, SourcePosition Position)
-    : Statement(Position);
+public sealed record RunStatement(
+        Expression Target, 
+        Block Body, 
+        bool IsNullConditional, 
+        SourcePosition Position
+) : Statement(Position);
 
 // Else: Block albo IfStatement (inaczej jeżeli), albo null
 public sealed record IfStatement(
-    Expression Condition,
-    Block Then,
-    Block? Else,
-    SourcePosition Position
+        Expression Condition,
+        Block Then,
+        Block? Else,
+        SourcePosition Position
 ) : Statement(Position);
 
 public sealed record RepeatStatement(Expression Count, Block Body, SourcePosition Position): Statement(Position);
 
 public sealed record TryStatement(
-    Block Body,
-    string ErrorName,
-    Block Handler,
-    SourcePosition Position
+        Block Body,
+        string ErrorName,
+        Block Handler,
+        SourcePosition Position
 ) : Statement(Position);
 
 public sealed record ThrowStatement(Expression Value, SourcePosition Position): Statement(Position);

@@ -21,8 +21,8 @@ po_identyfikatorze      = "<-" , wyrażenie
                         | łańcuch;
 
 łańcuch                 = "?.", identyfikator, argumenty, [ łańcuch ]
-                        | ".", ("Run", "(", ")", blok
-                            | identyfikator, argumenty, [ łańcuch ] ) ;
+                        | ( "."| "?." ), ("Run", "(", ")", blok
+                        | ".", identyfikator, argumenty, [ łańcuch ] ) ;
 
 
 instrukcja_warunkowa    = "jeżeli" , "(" , wyrażenie, ")" , blok , [ "inaczej" , ( blok | instrukcja_warunkowa ) ] ;

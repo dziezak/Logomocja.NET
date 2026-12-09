@@ -255,8 +255,6 @@ public sealed class ParserStatementsTests
     [InlineData("{ f(1) + 2 }")]
     [InlineData("{ x.np(1) <- 2 }")]
     [InlineData("{ x.a }")]// metoda bez nawiasów
-    //TODO: zmienic aby to bylo mozliwe
-    [InlineData("{ x?.Run() { } }")]// Run tylko po zwykłej kropce 
     [InlineData("{ x.Run { } }")]
     [InlineData("{ x.Run() }")]
     [InlineData("{ jeżeli a { } }")]
@@ -303,5 +301,42 @@ public sealed class ParserStatementsTests
     public void LexerError_InsideStatement_PropagatesAsLexerException()
     {
         Assert.Throws<LexerException>(() => ParseBlockText("{ x <- 007 }"));
+    }
+
+    [Fact]
+    public void RunStatement_WithPlainDot_IsNotNullConditional()
+    {
+        var s = Assert.IsType<RunStatement>(ParseSingleStatement("x.Run() { }"));
+
+        Assert.False(s.IsNullConditional);
+    }
+
+    [Fact]
+    public void RunStatement_WithQuestionDot_IsNullConditional()
+    {
+        var s = Assert.IsType<RunStatement>(ParseSingleStatement("x?.Run() { np(1) }"));
+
+        Assert.True(s.IsNullConditional);
+        Assert.Equal("x", AstPrinter.Inline(s.Target));
+        Assert.Single(s.Body.Statements);
+    }
+
+    [Theory]
+    [InlineData("x.a()?.Run() { }", "(call-on x a)", true)]
+    [InlineData("x?.a().Run() { }", "(call? x a)", false)]
+    public void RunStatement_NullConditionalFlag_DependsOnlyOnTheDotBeforeRun(
+        string source, string expectedTarget, bool expectedFlag)
+    {
+        var s = Assert.IsType<RunStatement>(ParseSingleStatement(source));
+
+        Assert.Equal(expectedTarget, AstPrinter.Inline(s.Target));
+        Assert.Equal(expectedFlag, s.IsNullConditional);
+    }
+
+    [Fact]
+    public void BreakInsideNullConditionalRun_IsStillRejected()
+    {
+        Assert.Throws<ParserException>(() =>
+            ParseBlockText("{ powtórz(1) { x?.Run() { przerwij } } }"));
     }
 }

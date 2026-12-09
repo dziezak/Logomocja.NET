@@ -536,7 +536,7 @@ public sealed class Parser
         {
             bool nullConditional = Advance().Type == TokenType.NullConditionalDot;
 
-            if (!nullConditional && Check(TokenType.Run))
+            if (Check(TokenType.Run))
             {
                 Advance();
                 Expect(TokenType.LParen, "'('");
@@ -547,7 +547,7 @@ public sealed class Parser
                 Block body = ParseBlock();
                 _loopDepth = savedDepth;
 
-                return new RunStatement(target, body, id.Position);
+                return new RunStatement(target, body, nullConditional, id.Position);
             }
 
             Token method = Expect(TokenType.Identifier, "nazwy metody");

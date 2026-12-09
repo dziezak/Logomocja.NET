@@ -71,7 +71,7 @@ public static class AstPrinter
                 break;
 
             case RunStatement r:
-                sb.Append($"(run {Inline(r.Target)}\n");
+                sb.Append($"({(r.IsNullConditional ? "run?" : "run")} {Inline(r.Target)}\n");
                 Write(sb, r.Body, indent + 1);
                 sb.Append(')');
                 break;
