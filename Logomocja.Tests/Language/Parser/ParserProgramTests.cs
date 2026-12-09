@@ -61,8 +61,7 @@ public sealed class ParserProgramTests
     [Fact]
     public void LoopDepth_DoesNotLeakFromProcedureToMain()
     {
-        Assert.Throws<ParserException>(() =>
-            ParseProgramText("oto f() { powtórz(1) { } }\nstart { przerwij }"));
+        Assert.Throws<ParserException>(() => ParseProgramText("oto f() { powtórz(1) { } }\nstart { przerwij }"));
     }
 
     [Fact]
@@ -158,8 +157,22 @@ public sealed class ParserProgramTests
     public void ProgramWithComments_ParsesNormally()
     {
         ProgramNode program = ParseProgramText("# nagłówek #\nstart { # komentarz #\n x <- 1 }");
+        var statement = Assert.IsType<AssignmentStatement>(Assert.Single(program.Main.Statements));
+
+        Assert.Equal("x", statement.Name);
+        Assert.Equal(new SourcePosition(2, 1), program.Position);
+        Assert.Equal(new SourcePosition(3, 2), statement.Position);
 
         Assert.Single(program.Main.Statements);
+    }
+
+    [Fact]
+    public void CommentContainingCodeAndKeywords_IsIgnored()
+    {
+        ProgramNode program = ParseProgramText("start { # przerwij } oto f() { # x <- 1 }");
+
+        var statement = Assert.IsType<AssignmentStatement>(Assert.Single(program.Main.Statements));
+        Assert.Equal("x", statement.Name);
     }
 
     [Theory]
@@ -204,5 +217,11 @@ public sealed class ParserProgramTests
     public void LexerError_PropagatesAsLexerException()
     {
         Assert.Throws<LexerException>(() => ParseProgramText("start { x <- @ }"));
+    }
+
+    [Fact]
+    public void UnterminatedComment_InProgram_ThrowsLexerException()
+    {
+        Assert.Throws<LexerException>(() => ParseProgramText("start { # bez końca\n x <- 1 }"));
     }
 }
