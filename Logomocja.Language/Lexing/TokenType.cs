@@ -19,7 +19,7 @@ public enum TokenType
     Spróbuj,
     Złap,
     Rzuć,
-    Przerwji,
+    Przerwij,
     Kontynuuj,
 
     // Identyfikatory i literały

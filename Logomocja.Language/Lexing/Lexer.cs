@@ -23,7 +23,7 @@ public sealed class Lexer : ITokenSource
         ["spróbuj"] = TokenType.Spróbuj,
         ["złap"] = TokenType.Złap,
         ["rzuć"] = TokenType.Rzuć,
-        ["przerwji"] = TokenType.Przerwji,
+        ["przerwij"] = TokenType.Przerwij,
         ["kontynuuj"] = TokenType.Kontynuuj,
         
     };
@@ -33,10 +33,10 @@ public sealed class Lexer : ITokenSource
     private readonly StringBuilder _buffer = new();
     private LexerException? _failure;
 
-    public Lexer(TextReader reader, LexerOptions? options = null)
+    public Lexer(TextReader reader, LexerOptions? options = null, SourcePosition? start = null)
     {
         _failure = null;
-        _reader = new SourceReader(reader);
+        _reader = new SourceReader(reader, start);
         _options = options ?? LexerOptions.Default;
         _reader.NextMove();
     }

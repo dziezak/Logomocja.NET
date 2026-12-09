@@ -40,7 +40,7 @@ public sealed class LexerTokensTests
     [InlineData("spróbuj", TokenType.Spróbuj)]
     [InlineData("złap", TokenType.Złap)]
     [InlineData("rzuć", TokenType.Rzuć)]
-    [InlineData("przerwji", TokenType.Przerwji)]
+    [InlineData("przerwij", TokenType.Przerwij)]
     [InlineData("kontynuuj", TokenType.Kontynuuj)]
     public void RecognizesAllReservedKeywords(string keyword, TokenType expectedType)
     {

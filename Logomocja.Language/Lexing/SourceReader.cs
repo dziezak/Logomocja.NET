@@ -9,9 +9,14 @@ public sealed class SourceReader
     private bool _pendingNewLine;
     private bool _skipLf;
 
-    public SourceReader(TextReader reader)
+    public SourceReader(TextReader reader, SourcePosition? start = null)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+        if (start is { } s)
+        {
+            _line = s.Line;
+            _column = s.Column;
+        }
     }
 
     public SourcePosition Position => new(_line, _column);
