@@ -8,6 +8,7 @@ namespace Logomocja.Tests.Parsing;
 
 public sealed class ParserInterpolationTests
 {
+
     [Theory]
     [InlineData("$\"\"", "($)")]
     [InlineData("$\"abc\"", "($ \"abc\")")]
@@ -20,6 +21,10 @@ public sealed class ParserInterpolationTests
     [InlineData("$\"{a ?? b}\"", "($ (?? a b))")]
     [InlineData("$\"x {a} y {b} z\"", "($ \"x \" a \" y \" b \" z\")")]
     [InlineData("$\"\\{x\\}\"", "($ \"{x}\")")]
+    [InlineData("$\"\\{ {x} \\}\"", "($ \"{ \" x \" }\")")]
+    [InlineData("$\"{\"tekst\"}\"", "($ \"tekst\")")]
+    [InlineData("$\"{f(\"a\")}\"", "($ (call f \"a\"))")]
+    [InlineData("$\"a {$\"b {c}\"} d\"", "($ \"a \" ($ \"b \" c) \" d\")")]
     public void ParsesInterpolatedStrings(string source, string expected)
     {
         Assert.Equal(expected, Tree(source));
@@ -55,11 +60,24 @@ public sealed class ParserInterpolationTests
     }
 
     [Fact]
+    public void NestedInterpolation_BuildsNestedNodes()
+    {
+        var outer = Assert.IsType<InterpolatedString>(ParseExpr("$\"a {$\"b {c}\"} d\""));
+
+        Assert.Equal(3, outer.Parts.Count);
+        var middle = Assert.IsType<ExpressionPart>(outer.Parts[1]);
+        var inner = Assert.IsType<InterpolatedString>(middle.Expression);
+        Assert.Equal(2, inner.Parts.Count);
+    }
+
+    [Fact]
     public void InterpolatedString_UsableInsideLargerExpressions()
     {
         Assert.Equal("(call pisz ($ \"k = \" k))", Tree("pisz($\"k = {k}\")"));
         Assert.Equal("(+ ($ a) \"x\")", Tree("$\"{a}\" + \"x\""));
+        Assert.Equal("(call-on ($ \"a\") dlugosc)", Tree("$\"a\".dlugosc()"));
     }
+
 
     [Fact]
     public void InterpolatedString_HasPositionOfDollarSign()
@@ -85,36 +103,45 @@ public sealed class ParserInterpolationTests
         Assert.Equal(new SourcePosition(1, 7), part.Expression.Position);
     }
 
+    [Fact]
+    public void TokenAfterInterpolatedString_HasCorrectPosition()
+    {
+        var expr = Assert.IsType<BinaryExpression>(ParseExpr("$\"{x}\" + y"));
+
+        Assert.Equal(new SourcePosition(1, 8), expr.Position);
+    }
+
+    [Fact]
+    public void StatementAfterInterpolatedString_HasCorrectPosition()
+    {
+        Block block = ParseBlockText("{\n pisz($\"a {x}\")\n k <- 1\n}");
+
+        Assert.Equal(2, block.Statements.Count);
+        Assert.Equal(new SourcePosition(3, 2), block.Statements[1].Position);
+    }
+
 
     [Theory]
-    [InlineData("$\"a }\"")] 
-    [InlineData("$\"{x}}\"")]
-    [InlineData("$\"a {x\"")]
-    [InlineData("$\"{\"")]
     [InlineData("$\"{}\"")]
     [InlineData("$\"{ }\"")]
     [InlineData("$\"{a b}\"")]
     [InlineData("$\"{1 +}\"")]
     [InlineData("$\"{(1}\"")]
-    public void InvalidInterpolation_ThrowsParserException(string source)
+    public void InvalidExpressionInBraces_ThrowsParserException(string source)
     {
         Assert.Throws<ParserException>(() => ParseExpr(source));
     }
 
-    [Fact]
-    public void InterpolationError_HasAbsolutePosition()
+    [Theory]
+    [InlineData("$\"{}\"", 1, 4)]
+    [InlineData("$\"a {x y} b\"", 1, 8)]
+    [InlineData("$\"{a b}\"", 1, 6)]
+    [InlineData("$\"{1 +}\"", 1, 7)]
+    public void InvalidExpressionInBraces_ReportsAbsolutePosition(string source, int line, int column)
     {
-        var ex = Assert.Throws<ParserException>(() => ParseExpr("$\"a {x y} b\""));
+        var ex = Assert.Throws<ParserException>(() => ParseExpr(source));
 
-        Assert.Equal(new SourcePosition(1, 8), ex.Position);
-    }
-
-    [Fact]
-    public void StrayClosingBrace_ReportsItsPosition()
-    {
-        var ex = Assert.Throws<ParserException>(() => ParseExpr("$\"ab}\""));
-
-        Assert.Equal(new SourcePosition(1, 5), ex.Position);
+        Assert.Equal(new SourcePosition(line, column), ex.Position);
     }
 
     [Fact]
@@ -123,6 +150,35 @@ public sealed class ParserInterpolationTests
         var ex = Assert.Throws<ParserException>(() => ParseExpr("$\"a\n{x y}\""));
 
         Assert.Equal(new SourcePosition(2, 4), ex.Position);
+    }
+
+
+    [Theory]
+    [InlineData("$\"a }\"")]
+    [InlineData("$\"{x}}\"")]
+    [InlineData("$\"a {x\"")]
+    [InlineData("$\"{\"")]
+    [InlineData("$\"abc")]
+    [InlineData("$\"{x}")]
+    [InlineData("$\"a\\q\"")]
+    [InlineData("$x")]
+    public void MalformedInterpolation_ThrowsLexerException(string source)
+    {
+        Assert.Throws<LexerException>(() => ParseExpr(source));
+    }
+
+    [Theory]
+    [InlineData("$\"a }\"", 1, 5)]
+    [InlineData("$\"{x}}\"", 1, 6)]
+    [InlineData("$\"abc", 1, 1)]
+    [InlineData("$\"a {x\"", 1, 7)]
+    [InlineData("$\"{\"", 1, 4)]
+    [InlineData("$\"a\\q\"", 1, 4)]
+    public void MalformedInterpolation_ReportsExpectedPosition(string source, int line, int column)
+    {
+        var ex = Assert.Throws<LexerException>(() => ParseExpr(source));
+
+        Assert.Equal(new SourcePosition(line, column), ex.Position);
     }
 
     [Fact]

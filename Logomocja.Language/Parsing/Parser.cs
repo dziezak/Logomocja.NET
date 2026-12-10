@@ -1,11 +1,33 @@
 using Logomocja.Language.Ast;
 using Logomocja.Language.Lexing;
-using System.Text;
 
 namespace Logomocja.Language.Parsing;
 
 public sealed class Parser
 {
+    private static readonly Dictionary<TokenType, BinaryOperator> ComparisonOperators = new()
+    {
+        [TokenType.Equal] = BinaryOperator.Equal,
+        [TokenType.NotEqual] = BinaryOperator.NotEqual,
+        [TokenType.Less] = BinaryOperator.Less,
+        [TokenType.Greater] = BinaryOperator.Greater,
+        [TokenType.LessOrEqual] = BinaryOperator.LessOrEqual,
+        [TokenType.GreaterOrEqual] = BinaryOperator.GreaterOrEqual,
+    };
+
+    private static readonly Dictionary<TokenType, BinaryOperator> AdditiveOperators = new()
+    {
+        [TokenType.Plus] = BinaryOperator.Add,
+        [TokenType.Minus] = BinaryOperator.Subtract,
+    };
+
+    private static readonly Dictionary<TokenType, BinaryOperator> MultiplicativeOperators = new()
+    {
+        [TokenType.Star] = BinaryOperator.Multiply,
+        [TokenType.Slash] = BinaryOperator.Divide,
+        [TokenType.Percent] = BinaryOperator.Modulo,
+    };
+
     private readonly ITokenSource _tokens;
     private Token _current;
     private int _loopDepth;
@@ -104,7 +126,6 @@ public sealed class Parser
                 return inner;
 
             case TokenType.InterpolatedStringStart:
-                Advance();
                 return ParseInterpolated();
 
             default:
@@ -206,10 +227,10 @@ public sealed class Parser
     private Expression ParseComparison()
     {
         Expression left = ParseSum();
-        if (IsComparison(_current.Type)) // tutaj lepiej zrobic sobie mape która zwarca operator 
+        if (ComparisonOperators.TryGetValue(_current.Type, out BinaryOperator op))
         {
-            Token op = Advance();
-            return new BinaryExpression(left, ToOperator(op.Type), ParseSum(), op.Position);
+            Token token = Advance();
+            return new BinaryExpression(left, op, ParseSum(), token.Position);
         }
         return left;
     }
@@ -217,10 +238,10 @@ public sealed class Parser
     private Expression ParseSum()
     {
         Expression left = ParseProduct();
-        while (Check(TokenType.Plus) || Check(TokenType.Minus))
+        while (AdditiveOperators.TryGetValue(_current.Type, out BinaryOperator op))
         {
-            Token op = Advance();
-            left = new BinaryExpression(left, ToOperator(op.Type), ParseProduct(), op.Position);
+            Token token = Advance();
+            left = new BinaryExpression(left, op, ParseProduct(), token.Position);
         }
         return left;
     }
@@ -228,10 +249,10 @@ public sealed class Parser
     private Expression ParseProduct()
     {
         Expression left = ParseUnary();
-        while (Check(TokenType.Star) || Check(TokenType.Slash) || Check(TokenType.Percent))
+        while (MultiplicativeOperators.TryGetValue(_current.Type, out BinaryOperator op))
         {
-            Token op = Advance();
-            left = new BinaryExpression(left, ToOperator(op.Type), ParseUnary(), op.Position);
+            Token token = Advance();
+            left = new BinaryExpression(left, op, ParseUnary(), token.Position);
         }
         return left;
     }
