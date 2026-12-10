@@ -1,0 +1,3 @@
+start {
+    bardzo_dluga_nazwa_zmiennej_ktora_przekracza_dozwolony_limit_szescdziesieciu_czterech_znakow <- 1
+}

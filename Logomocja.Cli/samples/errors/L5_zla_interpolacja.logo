@@ -1,0 +1,3 @@
+start {
+    pisz($"wynik: {x + 1}
+}

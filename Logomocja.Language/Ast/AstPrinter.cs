@@ -3,6 +3,7 @@ using System.Text;
 
 namespace Logomocja.Language.Ast;
 
+//impelemntuje ASt visitor
 public static class AstPrinter
 {
     public static string Print(Node node)

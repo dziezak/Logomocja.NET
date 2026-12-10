@@ -16,7 +16,7 @@ public sealed class Lexer : ITokenSource
         ["lub"] = TokenType.Lub,
         ["oraz"] = TokenType.Oraz,
         ["nie"] = TokenType.Nie,
-        ["prawda"] = TokenType.Prawda,
+        ["prawda"] = TokenType.Prawda, // typ tokenu bool i wartosc prawda/falsz
         ["fałsz"] = TokenType.Fałsz,
         ["Run"] = TokenType.Run,
         ["brak"] = TokenType.Brak,
@@ -28,6 +28,7 @@ public sealed class Lexer : ITokenSource
         
     };
 
+    // jako pola
     private readonly SourceReader _reader;
     private readonly LexerOptions _options;
     private readonly StringBuilder _buffer = new();

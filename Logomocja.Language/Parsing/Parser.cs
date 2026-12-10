@@ -178,7 +178,7 @@ public sealed class Parser
     private Expression ParseComparison()
     {
         Expression left = ParseSum();
-        if (IsComparison(_current.Type))
+        if (IsComparison(_current.Type)) // tutaj lepiej zrobic sobie mape która zwarca operator 
         {
             Token op = Advance();
             return new BinaryExpression(left, ToOperator(op.Type), ParseSum(), op.Position);
