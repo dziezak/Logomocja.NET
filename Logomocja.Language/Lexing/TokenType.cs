@@ -12,8 +12,6 @@ public enum TokenType
     Lub,
     Oraz,
     Nie,
-    //Prawda,
-    //Fałsz,
     Run,
     Brak,
     Spróbuj,
@@ -29,7 +27,9 @@ public enum TokenType
     Bool,
 
     // Interpolacja tekstu
-    InterpolatedString,
+    InterpolatedStringStart,
+    InterpolatedStringText,
+    InterpolatedStringEnd,
 
     // Operatory wieloznakowe
     Assign,             // <-

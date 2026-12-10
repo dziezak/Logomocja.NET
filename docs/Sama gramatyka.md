@@ -29,8 +29,8 @@ instrukcja_warunkowa    = "jeżeli" , "(" , wyrażenie, ")" , blok , [ "inaczej"
 pętla_powtórz           = "powtórz" ,  "(" , wyrażenie, ")" , blok ;
 instrukcja_próby        = "spróbuj", blok, "złap", "(", identyfikator, ")", blok ;
 instrukcja_rzutu        = "rzuć" , wyrażenie ;
-przerwanie     = "przerwji" ;
-kontynuacja    = "kontynuuj" ;
+przerwanie              = "przerwji" ;
+kontynuacja             = "kontynuuj" ;
 
 powrót                  = "wynik" , wyrażenie ;
 argumenty               = "(", [ lista_argumentów ], ")" ;

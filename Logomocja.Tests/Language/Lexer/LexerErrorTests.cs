@@ -162,7 +162,7 @@ public sealed class LexerErrorsTests
     [InlineData("$\"niezamknięty {x}", 1, 1)]
     [InlineData("$\"kończy się ucieczką \\", 1, 1)]
     [InlineData("$\"zła ucieczka \\q\"", 1, 16)]
-    [InlineData("$\"witaj {GetŻółw(\"Ala\")}", 1, 22)]
+    [InlineData("$\"witaj {GetŻółw(\"Ala\")}", 1, 1)]
     public void InvalidInterpolatedString_ThrowsLexerExceptionAtExpectedPosition(
         string source,
         int expectedLine,

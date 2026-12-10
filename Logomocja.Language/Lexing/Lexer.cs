@@ -33,6 +33,15 @@ public sealed class Lexer : ITokenSource
     private readonly StringBuilder _buffer = new();
     private SourcePosition _tokenStart;
     private LexerException? _failure;
+    
+    //interpolowany string
+    private readonly Stack<(int BraceDepth, SourcePosition StringStart)> _interpolationStack = new();
+
+    private bool IsInInterpolatedTextMode() =>
+        _interpolationStack.Count > 0 && _interpolationStack.Peek().BraceDepth == 0;
+
+
+    //reszta 
 
     public Lexer(TextReader reader, LexerOptions? options = null, SourcePosition? start = null)
     {
@@ -65,10 +74,16 @@ public sealed class Lexer : ITokenSource
 
     public Token ReadToken()
     {
+        if (IsInInterpolatedTextMode())
+        {
+            _tokenStart = _reader.Position;
+            return ReadInterpolatedSegment();
+        }
         SkipTrivia();
         _tokenStart = _reader.Position;
+
         return TryReadEof()
-            ?? TryReadInterpolatedString()
+            ?? TryReadInterpolatedStringStart()
             ?? TryReadString()
             ?? TryReadNumber()
             ?? TryReadIdentifierOrKeyword()
@@ -81,6 +96,14 @@ public sealed class Lexer : ITokenSource
         if (!_reader.IsAtEnd)
         {
             return null;
+        }
+
+        if (_interpolationStack.Count > 0)
+        {
+            throw new LexerException(
+                "Niezamknięty tekst interpolowany rozpoczęty tutaj.",
+                _interpolationStack.Peek().StringStart
+            );
         }
 
         return new Token(TokenType.Eof, _tokenStart);
@@ -163,14 +186,15 @@ public sealed class Lexer : ITokenSource
         return _buffer.ToString();
     }
 
-    private char ReadEscapeSequence()
+    private char ReadEscapeSequence(SourcePosition? stringStartOverride = null)
     {
         SourcePosition escapePos = _reader.Position;
+        SourcePosition errorPos = stringStartOverride ?? _tokenStart;
         _reader.NextMove();
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", _tokenStart);
+            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", errorPos);
         }
 
         char resolved = 
@@ -184,7 +208,7 @@ public sealed class Lexer : ITokenSource
         return resolved;
     }
 
-    private Token? TryReadInterpolatedString()
+    private Token? TryReadInterpolatedStringStart()
     {
         if (_reader.Current != '$')
         {
@@ -198,62 +222,73 @@ public sealed class Lexer : ITokenSource
         }
         
         _reader.NextMove();
-        string raw = ReadRawInterpolatedContent();
-        _reader.NextMove();
-        return new Token(TokenType.InterpolatedString, raw, _tokenStart);
+        _interpolationStack.Push((0, _tokenStart));
+        return new Token(TokenType.InterpolatedStringStart, _tokenStart);
     }
 
-    private string ReadRawInterpolatedContent()
+    private Token ReadInterpolatedSegment()
     {
-        _buffer.Clear();
-        while (!_reader.IsAtEnd && _reader.Current != '"')
+        SourcePosition interpolatedStart = _interpolationStack.Peek().StringStart;
+
+        if (_reader.IsAtEnd)
         {
-            if (_reader.Current == '\\')
+            throw new LexerException("Niezamknięty tekst interpolowany.", interpolatedStart);
+        }
+
+        if (_reader.Current == '"')
+        {
+            _reader.NextMove();
+            _interpolationStack.Pop();
+            return new Token(TokenType.InterpolatedStringEnd, _tokenStart);
+        }
+
+        if (_reader.Current == '{')
+        {
+            _reader.NextMove();
+            var current = _interpolationStack.Pop();
+            _interpolationStack.Push((1, current.StringStart));
+            return new Token(TokenType.LBrace, _tokenStart);
+        }
+
+        _buffer.Clear();
+        while (!_reader.IsAtEnd && _reader.Current != '"' && _reader.Current != '{')
+        {
+            char c = _reader.Current;
+            if (c == '}')
             {
-                AppendRawEscape();
+                throw new LexerException(
+                    "Niesparowany znak '}' w tekście interpolowanym (użyj '\\}').",
+                    _reader.Position
+                );
+            }
+
+            if (c == '\\')
+            {
+                char resolved = ReadEscapeSequence(interpolatedStart);
+                AppendToStringBuffer(resolved, interpolatedStart);
             }
             else
             {
-                AppendToStringBuffer(_reader.Current);
+                AppendToStringBuffer(c, interpolatedStart);
                 _reader.NextMove();
             }
         }
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamknięty tekst interpolowany rozpoczęty tutaj.", _tokenStart);
+            throw new LexerException("Niezamknięty tekst interpolowany rozpoczęty tutaj.", interpolatedStart);
         }
 
-        return _buffer.ToString();
+        return new Token(TokenType.InterpolatedStringText, _buffer.ToString(), _tokenStart);
     }
 
-    private void AppendRawEscape()
-    {
-        SourcePosition escapePos = _reader.Position;
-        AppendToStringBuffer('\\');
-        _reader.NextMove();
-
-        if (_reader.IsAtEnd)
-        {
-            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", _tokenStart);
-        }
-
-        if (!StringEscapes.IsValid(_reader.Current))
-        {
-            throw new LexerException($"Nieznana sekwencja ucieczki '\\{_reader.Current}'.", escapePos);
-        }
-
-        AppendToStringBuffer(_reader.Current);
-        _reader.NextMove();
-    }
-
-    private void AppendToStringBuffer(char c)
+    private void AppendToStringBuffer(char c, SourcePosition? stringStartOverride = null)
     {
         if (_buffer.Length >= _options.MaxStringLength)
         {
             throw new LexerException(
                 $"Przekroczono maksymalną długość tekstu ({_options.MaxStringLength} znaków).",
-                _tokenStart
+                stringStartOverride ?? _tokenStart
             );
         }
 
@@ -428,6 +463,19 @@ public sealed class Lexer : ITokenSource
         if (SingleCharTokens.TryGetValue(current, out TokenType singleType))
         {
             _reader.NextMove();
+            if (_interpolationStack.Count > 0)
+            {
+                if (singleType == TokenType.LBrace)
+                {
+                    var top = _interpolationStack.Pop();
+                    _interpolationStack.Push((top.BraceDepth + 1, top.StringStart));
+                }
+                else if (singleType == TokenType.RBrace)
+                {
+                    var top = _interpolationStack.Pop();
+                    _interpolationStack.Push((top.BraceDepth - 1, top.StringStart));
+                }
+            }
             return new Token(singleType, _tokenStart);
         }
 

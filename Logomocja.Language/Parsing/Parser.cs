@@ -103,7 +103,7 @@ public sealed class Parser
                 Expect(TokenType.RParen, "')'");
                 return inner;
 
-            case TokenType.InterpolatedString:
+            case TokenType.InterpolatedStringStart:
                 Advance();
                 return ParseInterpolated((string)token.Value!, token.Position);
 
