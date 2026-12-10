@@ -105,12 +105,44 @@ public sealed class Parser
 
             case TokenType.InterpolatedStringStart:
                 Advance();
-                return ParseInterpolated((string)token.Value!, token.Position);
+                return ParseInterpolated();
 
             default:
                 throw new ParserException(
                     $"Oczekiwano wyrażenia, a znaleziono {token.Type}.", token.Position);
         }
+    }
+
+    private Expression ParseInterpolated()
+    {
+        Token start = Expect(TokenType.InterpolatedStringStart, "'$\"'");
+        var parts = new List<InterpolationPart>();
+
+        while (!Check(TokenType.InterpolatedStringEnd) && !Check(TokenType.Eof))
+        {
+            if (Check(TokenType.InterpolatedStringText))
+            {
+                Token textToken = Advance();
+                parts.Add(new TextPart((string)textToken.Value!));
+            }
+            else if (Check(TokenType.LBrace))
+            {
+                Advance();
+                Expression expr = ParseExpression();
+                Expect(TokenType.RBrace, "'}'");
+                parts.Add(new ExpressionPart(expr));
+            }
+            else
+            {
+                throw new ParserException(
+                    $"Nieoczekiwany token {_current.Type} wewnątrz tekstu interpolowanego.",
+                    _current.Position
+                );
+            }
+        }
+
+        Expect(TokenType.InterpolatedStringEnd, "'\"'");
+        return new InterpolatedString(parts, start.Position);
     }
 
     private IReadOnlyList<Expression> ParseArguments()
@@ -272,92 +304,6 @@ public sealed class Parser
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
-    private static Expression ParseInterpolated(string raw, SourcePosition tokenPos)
-    {
-        var contentStart = new SourcePosition(tokenPos.Line, tokenPos.Column + 2);
-        var parts = new List<InterpolationPart>();
-        var text = new StringBuilder();
-        int i = 0;
-
-        while (i < raw.Length)
-        {
-            char c = raw[i];
-
-            if (c == '\\')
-            {
-                text.Append(StringEscapes.TryResolve(raw[i + 1])!.Value);
-                i += 2;
-            }
-            else if (c == '}')
-            {
-                throw new ParserException(
-                    "Nieoczekiwany '}' w tekście interpolowanym (użyj '\\}').",
-                    PositionAt(raw, i, contentStart)
-                );
-            }
-            else if (c == '{')
-            {
-                FlushText(parts, text);
-
-                int close = raw.IndexOf('}', i + 1);
-                if (close < 0)
-                {
-                    throw new ParserException(
-                        "Niezamknięty '{' w tekście interpolowanym.",
-                        PositionAt(raw, i, contentStart)
-                    );
-                }
-
-                string fragment = raw[(i + 1)..close];
-                var lexer = new Lexer(
-                    new StringReader(fragment),
-                    start: PositionAt(raw, i + 1, contentStart)
-                );
-                parts.Add(new ExpressionPart(new Parser(lexer).ParseSingleExpression()));
-                i = close + 1;
-            }
-            else
-            {
-                text.Append(c);
-                i++;
-            }
-        }
-
-        FlushText(parts, text);
-        return new InterpolatedString(parts, tokenPos);
-    }
-
-    private static void FlushText(List<InterpolationPart> parts, StringBuilder text)
-    {
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        parts.Add(new TextPart(text.ToString()));
-        text.Clear();
-    }
-
-    private static SourcePosition PositionAt(string raw, int index, SourcePosition origin)
-    {
-        int line = origin.Line;
-        int column = origin.Column;
-        for (int k = 0; k < index; k++)
-        {
-            if (raw[k] == '\n')
-            {
-                line++;
-                column = 1;
-            }
-            else
-            {
-                column++;
-            }
-        }
-
-        return new SourcePosition(line, column);
-    }
-
     public Block ParseBlock()
     {
         Token open = Expect(TokenType.LBrace, "'{'");
@@ -473,7 +419,6 @@ public sealed class Parser
 
         return new TryStatement(body, (string)error.Value!, handler, start.Position);
     }
-
 
     private ThrowStatement ParseThrow()
     {

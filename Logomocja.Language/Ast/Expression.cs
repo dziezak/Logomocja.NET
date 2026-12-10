@@ -4,20 +4,57 @@ namespace Logomocja.Language.Ast;
 
 public abstract record Expression(SourcePosition Position) : Node(Position);
 
-public sealed record NumberLiteral(decimal Value, SourcePosition Position): Expression(Position);
+public sealed record NumberLiteral(decimal Value, SourcePosition Position): Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitNumberLiteral(this);
+    }
+}
 
-public sealed record StringLiteral(string Value, SourcePosition Position): Expression(Position);
+public sealed record StringLiteral(string Value, SourcePosition Position): Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitStringLiteral(this);
+    }
+}
 
-public sealed record BooleanLiteral(bool Value, SourcePosition Position): Expression(Position);
+public sealed record BooleanLiteral(bool Value, SourcePosition Position): Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitBooleanLiteral(this);
+    }
+}
 
-public sealed record NullLiteral(SourcePosition Position) : Expression(Position);
+public sealed record NullLiteral(SourcePosition Position) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitNullLiteral(this);
+    }
+}
 
-public sealed record IdentifierExpression(string Name, SourcePosition Position): Expression(Position);
+public sealed record IdentifierExpression(string Name, SourcePosition Position): Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitIdentifierExpression(this);
+    }
+}
 
 public sealed record InterpolatedString(
     IReadOnlyList<InterpolationPart> Parts,
     SourcePosition Position
-) : Expression(Position);
+) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitInterpolatedString(this);
+    }
+}
+
 
 public abstract record InterpolationPart;
 
@@ -35,7 +72,13 @@ public sealed record UnaryExpression(
     UnaryOperator Operator,
     Expression Operand,
     SourcePosition Position
-) : Expression(Position);
+) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitUnaryExpression(this);
+    }
+}
 
 public enum BinaryOperator
 {
@@ -60,7 +103,13 @@ public sealed record BinaryExpression(
     BinaryOperator Operator,
     Expression Right,
     SourcePosition Position
-) : Expression(Position);
+) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitBinaryExpression(this);
+    }
+}
 
 // mapka:
 //f(a, b) -> Target == null
@@ -72,5 +121,11 @@ public sealed record CallExpression(
     IReadOnlyList<Expression> Arguments,
     bool IsNullConditional,
     SourcePosition Position
-) : Expression(Position);
+) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitCallExpression(this);
+    }
+}
 

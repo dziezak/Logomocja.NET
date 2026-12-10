@@ -3,126 +3,183 @@ using System.Text;
 
 namespace Logomocja.Language.Ast;
 
-//impelemntuje ASt visitor
-public static class AstPrinter
+public sealed class AstPrinter : IAstVisitor<string>
 {
-    public static string Print(Node node)
+    private int _indent;
+
+    public static string Print(Node node) => node.Accept(new AstPrinter());
+
+    public static string Inline(Expression expression) => expression.Accept(new AstPrinter());
+
+    private string Indent => new(' ', _indent * 2);
+
+    private string VisitIndented(Node node)
+    {
+        _indent++;
+        string result = node.Accept(this);
+        _indent--;
+        return result;
+    }
+
+    public string VisitProgram(ProgramNode node)
     {
         var sb = new StringBuilder();
-        Write(sb, node, 0);
+        sb.Append(Indent).Append("(program");
+
+        foreach (var proc in node.Procedures)
+        {
+            sb.Append('\n').Append(VisitIndented(proc));
+        }
+
+        sb.Append('\n');
+        _indent++;
+        sb.Append(Indent).Append("(start\n");
+        sb.Append(VisitIndented(node.Main));
+        sb.Append(')');
+        _indent--;
+
+        sb.Append(')');
         return sb.ToString();
     }
 
-    private static void Write(StringBuilder sb, Node node, int indent)
+    public string VisitProcedureDefinition(ProcedureDefinition node)
     {
-        sb.Append(' ', indent * 2);
-        switch (node)
-        {
-            case ProgramNode p:
-                sb.Append("(program");
-                foreach (var proc in p.Procedures) { sb.Append('\n'); Write(sb, proc, indent + 1); }
-                sb.Append('\n'); WriteLabeled(sb, "start", p.Main, indent + 1);
-                sb.Append(')');
-                break;
-
-            case ProcedureDefinition d:
-                sb.Append($"(proc {d.Name} ({string.Join(' ', d.Parameters)})\n");
-                Write(sb, d.Body, indent + 1);
-                sb.Append(')');
-                break;
-
-            case Block b:
-                sb.Append("(block");
-                foreach (var s in b.Statements) { sb.Append('\n'); Write(sb, s, indent + 1); }
-                sb.Append(')');
-                break;
-
-            case AssignmentStatement a:
-                sb.Append($"(assign {a.Name} {Inline(a.Value)})");
-                break;
-
-            case CallStatement c:
-                sb.Append(Inline(c.Call));
-                break;
-
-            case ReturnStatement r: sb.Append($"(return {Inline(r.Value)})"); break;
-            case ThrowStatement t:  sb.Append($"(throw {Inline(t.Value)})"); break;
-            case BreakStatement:    sb.Append("(break)"); break;
-            case ContinueStatement: sb.Append("(continue)"); break;
-
-            case IfStatement i:
-                sb.Append($"(if {Inline(i.Condition)}\n");
-                Write(sb, i.Then, indent + 1);
-                if (i.Else is not null) { sb.Append('\n'); Write(sb, i.Else, indent + 1); }
-                sb.Append(')');
-                break;
-
-            case RepeatStatement r:
-                sb.Append($"(repeat {Inline(r.Count)}\n");
-                Write(sb, r.Body, indent + 1);
-                sb.Append(')');
-                break;
-
-            case TryStatement t:
-                sb.Append("(try\n");
-                Write(sb, t.Body, indent + 1); sb.Append('\n');
-                sb.Append(' ', (indent + 1) * 2).Append($"(catch {t.ErrorName}\n");
-                Write(sb, t.Handler, indent + 2);
-                sb.Append("))");
-                break;
-
-            case RunStatement r:
-                sb.Append($"({(r.IsNullConditional ? "run?" : "run")} {Inline(r.Target)}\n");
-                Write(sb, r.Body, indent + 1);
-                sb.Append(')');
-                break;
-
-            case Expression e:
-                sb.Append(Inline(e));
-                break;
-
-            default:
-                throw new NotSupportedException(node.GetType().Name);
-        }
-    }
-
-    private static void WriteLabeled(StringBuilder sb, string label, Block block, int indent)
-    {
-        sb.Append(' ', indent * 2).Append($"({label}\n");
-        Write(sb, block, indent + 1);
+        var sb = new StringBuilder();
+        sb.Append(Indent).Append($"(proc {node.Name} ({string.Join(' ', node.Parameters)})\n");
+        sb.Append(VisitIndented(node.Body));
         sb.Append(')');
+        return sb.ToString();
     }
 
-    public static string Inline(Expression e) => e switch
+    public string VisitBlock(Block node)
     {
-        NumberLiteral n => n.Value.ToString(CultureInfo.InvariantCulture),
-        StringLiteral s => $"\"{s.Value}\"",
-        BooleanLiteral b => b.Value ? "prawda" : "fałsz",
-        NullLiteral => "brak",
-        IdentifierExpression i => i.Name,
-        UnaryExpression u => $"({(u.Operator == UnaryOperator.Negate ? "neg" : "nie")} {Inline(u.Operand)})",
-        BinaryExpression b => $"({Symbol(b.Operator)} {Inline(b.Left)} {Inline(b.Right)})",
-        CallExpression c => InlineCall(c),
-        InterpolatedString s => "($" + string.Concat(s.Parts.Select(InlinePart).Select(p => " " + p)) + ")",
-        _ => throw new NotSupportedException(e.GetType().Name),
-    };
+        var sb = new StringBuilder();
+        sb.Append(Indent).Append("(block");
 
-    private static string InlineCall(CallExpression c)
-    {
-        string args = string.Concat(c.Arguments.Select(a => " " + Inline(a)));
-        if (c.Target is null)
+        foreach (var stmt in node.Statements)
         {
-            return $"(call {c.Name}{args})";
+            sb.Append('\n').Append(VisitIndented(stmt));
         }
-        string kind = c.IsNullConditional ? "call?" : "call-on";
-        return $"({kind} {Inline(c.Target)} {c.Name}{args})";
+
+        sb.Append(')');
+        return sb.ToString();
     }
 
-    private static string InlinePart(InterpolationPart p) => p switch
+    public string VisitAssignmentStatement(AssignmentStatement node) =>
+        $"{Indent}(assign {node.Name} {node.Value.Accept(this)})";
+
+    public string VisitCallStatement(CallStatement node) =>
+        $"{Indent}{node.Call.Accept(this)}";
+
+    public string VisitRunStatement(RunStatement node)
+    {
+        string kind = node.IsNullConditional ? "run?" : "run";
+        var sb = new StringBuilder();
+        sb.Append(Indent).Append($"({kind} {node.Target.Accept(this)}\n");
+        sb.Append(VisitIndented(node.Body));
+        sb.Append(')');
+        return sb.ToString();
+    }
+
+    public string VisitIfStatement(IfStatement node)
+    {
+        var sb = new StringBuilder();
+        sb.Append(Indent).Append($"(if {node.Condition.Accept(this)}\n");
+        sb.Append(VisitIndented(node.Then));
+
+        if (node.Else is not null)
+        {
+            sb.Append('\n').Append(VisitIndented(node.Else));
+        }
+
+        sb.Append(')');
+        return sb.ToString();
+    }
+
+    public string VisitRepeatStatement(RepeatStatement node)
+    {
+        var sb = new StringBuilder();
+        sb.Append(Indent).Append($"(repeat {node.Count.Accept(this)}\n");
+        sb.Append(VisitIndented(node.Body));
+        sb.Append(')');
+        return sb.ToString();
+    }
+
+    public string VisitTryStatement(TryStatement node)
+    {
+        var sb = new StringBuilder();
+        sb.Append(Indent).Append("(try\n");
+        sb.Append(VisitIndented(node.Body)).Append('\n');
+
+        _indent++;
+        sb.Append(Indent).Append($"(catch {node.ErrorName}\n");
+        sb.Append(VisitIndented(node.Handler));
+        sb.Append("))");
+        _indent--;
+
+        return sb.ToString();
+    }
+
+    public string VisitThrowStatement(ThrowStatement node) =>
+        $"{Indent}(throw {node.Value.Accept(this)})";
+
+    public string VisitReturnStatement(ReturnStatement node) =>
+        $"{Indent}(return {node.Value.Accept(this)})";
+
+    public string VisitBreakStatement(BreakStatement node) =>
+        $"{Indent}(break)";
+
+    public string VisitContinueStatement(ContinueStatement node) =>
+        $"{Indent}(continue)";
+
+
+    public string VisitNumberLiteral(NumberLiteral node) =>
+        node.Value.ToString(CultureInfo.InvariantCulture);
+
+    public string VisitStringLiteral(StringLiteral node) =>
+        $"\"{node.Value}\"";
+
+    public string VisitBooleanLiteral(BooleanLiteral node) =>
+        node.Value ? "prawda" : "fałsz";
+
+    public string VisitNullLiteral(NullLiteral node) =>
+        "brak";
+
+    public string VisitIdentifierExpression(IdentifierExpression node) =>
+        node.Name;
+
+    public string VisitInterpolatedString(InterpolatedString node)
+    {
+        string parts = string.Concat(node.Parts.Select(FormatPart).Select(p => " " + p));
+        return $"(${parts})";
+    }
+
+    public string VisitUnaryExpression(UnaryExpression node)
+    {
+        string op = node.Operator == UnaryOperator.Negate ? "neg" : "nie";
+        return $"({op} {node.Operand.Accept(this)})";
+    }
+
+    public string VisitBinaryExpression(BinaryExpression node) =>
+        $"({Symbol(node.Operator)} {node.Left.Accept(this)} {node.Right.Accept(this)})";
+
+    public string VisitCallExpression(CallExpression node)
+    {
+        string args = string.Concat(node.Arguments.Select(a => " " + a.Accept(this)));
+        if (node.Target is null)
+        {
+            return $"(call {node.Name}{args})";
+        }
+
+        string kind = node.IsNullConditional ? "call?" : "call-on";
+        return $"({kind} {node.Target.Accept(this)} {node.Name}{args})";
+    }
+
+    private string FormatPart(InterpolationPart part) => part switch
     {
         TextPart t => $"\"{t.Text}\"",
-        ExpressionPart e => Inline(e.Expression),
-        _ => throw new NotSupportedException(p.GetType().Name),
+        ExpressionPart e => e.Expression.Accept(this),
+        _ => throw new NotSupportedException(part.GetType().Name),
     };
 
     private static string Symbol(BinaryOperator op) => op switch
