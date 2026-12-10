@@ -305,26 +305,6 @@ public sealed class Parser
         return target;
     }
 
-    private static bool IsComparison(TokenType type) =>
-        type is TokenType.Equal or TokenType.NotEqual or TokenType.Less
-            or TokenType.Greater or TokenType.LessOrEqual or TokenType.GreaterOrEqual;
-
-    private static BinaryOperator ToOperator(TokenType type) => type switch
-    {
-        TokenType.Plus => BinaryOperator.Add,
-        TokenType.Minus => BinaryOperator.Subtract,
-        TokenType.Star => BinaryOperator.Multiply,
-        TokenType.Slash => BinaryOperator.Divide,
-        TokenType.Percent => BinaryOperator.Modulo,
-        TokenType.Equal => BinaryOperator.Equal,
-        TokenType.NotEqual => BinaryOperator.NotEqual,
-        TokenType.Less => BinaryOperator.Less,
-        TokenType.Greater => BinaryOperator.Greater,
-        TokenType.LessOrEqual => BinaryOperator.LessOrEqual,
-        TokenType.GreaterOrEqual => BinaryOperator.GreaterOrEqual,
-        _ => throw new ArgumentOutOfRangeException(nameof(type)),
-    };
-
     public Block ParseBlock()
     {
         Token open = Expect(TokenType.LBrace, "'{'");

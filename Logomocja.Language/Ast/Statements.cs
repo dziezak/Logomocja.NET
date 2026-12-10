@@ -43,7 +43,6 @@ public sealed record RunStatement(
     }
 }
 
-// Else: Block albo IfStatement (inaczej jeżeli), albo null
 public sealed record IfStatement(
         Expression Condition,
         Block Then,
