@@ -12,8 +12,8 @@ public enum TokenType
     Lub,
     Oraz,
     Nie,
-    Prawda,
-    Fałsz,
+    //Prawda,
+    //Fałsz,
     Run,
     Brak,
     Spróbuj,
@@ -26,6 +26,7 @@ public enum TokenType
     Identifier,
     Number,
     String,
+    Bool,
 
     // Interpolacja tekstu
     InterpolatedString,

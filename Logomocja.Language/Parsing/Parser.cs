@@ -80,13 +80,9 @@ public sealed class Parser
                 Advance();
                 return new StringLiteral((string)token.Value!, token.Position);
 
-            case TokenType.Prawda:
+            case TokenType.Bool:
                 Advance();
-                return new BooleanLiteral(true, token.Position);
-
-            case TokenType.Fałsz:
-                Advance();
-                return new BooleanLiteral(false, token.Position);
+                return new BooleanLiteral((bool)token.Value!, token.Position);
 
             case TokenType.Brak:
                 Advance();

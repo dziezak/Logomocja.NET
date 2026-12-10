@@ -9,10 +9,12 @@ internal static class Program
     {
         Console.InputEncoding = Encoding.UTF8;
         Console.OutputEncoding = Encoding.UTF8;
+        TextReader? reader = null;
+        bool ownsReader = false;
 
         try
         {
-            using TextReader reader = OpenSource(args);
+            reader = OpenSource(args, out ownsReader);
             var lexer = new Lexer(reader);
 
             Token token;
@@ -40,29 +42,47 @@ internal static class Program
             Console.Error.WriteLine($"Błąd wejścia: {ex.Message}");
             return 2;
         }
+        finally
+        {
+            if (ownsReader){
+                reader?.Dispose();
+            }
+        }
     }
 
-    private static TextReader OpenSource(string[] args) => args switch
+    private static TextReader OpenSource(string[] args, out bool ownsReader)
     {
-        ["-e" or "--eval", var code] => new StringReader(code),
-        ["-"] => Console.In,
-        [var path] => OpenFile(path),
-        [] => new StringReader("""
-             oto kwadrat(bok) {
-                 powtórz (4) {
-                     np(bok)
-                     pw(90)
-                 }
-             }
+        switch(args){
+            case ["-e" or "--eval", var code]:
+                ownsReader = true;
+                return new StringReader(code);
+            case ["-"]:
+                ownsReader = false;
+                return Console.In;
+            case [var path]:
+                ownsReader = true;
+                return OpenFile(path);
+            case []:
+                ownsReader = true;
+                return new StringReader("""
+                oto kwadrat(bok) {
+                    powtórz (4) {
+                        np(bok)
+                        pw(90)
+                    }
+                }
 
-             start {
-                 x <- 10
-                 pisz($"wynik: {x + 2.5}")
-                 kwadrat(x)
-             }
-             """),
-        _ => throw new IOException("Użycie: logomocja <plik.logo> | -e \"<kod>\" | -")
-    };
+                start {
+                    x <- 10
+                    pisz($"wynik: {x + 2.5}")
+                    kwadrat(x)
+                }
+                """);
+            default:
+                ownsReader = false;
+                throw new IOException("Użycie: logomocja <plik.logo> | -e \"<kod>\" | -");
+        }
+    }
 
     /*
     //private static StreamReader OpenFile(string path)

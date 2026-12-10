@@ -179,4 +179,5 @@ public sealed class LexerErrorsTests
         var ex = Assert.Throws<LexerException>(() => TokenizeAll("$\"123456\"", options));
         Assert.Equal(new SourcePosition(1, 1), ex.Position);
     }
+
 }

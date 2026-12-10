@@ -14,4 +14,6 @@ public static class StringEscapes
             '}' => '}',
             _ => null,
         };
+
+    public static bool IsValid(char escapeChar) => TryResolve(escapeChar) is not null;
 }

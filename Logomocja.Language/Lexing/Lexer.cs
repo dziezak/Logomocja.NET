@@ -16,8 +16,8 @@ public sealed class Lexer : ITokenSource
         ["lub"] = TokenType.Lub,
         ["oraz"] = TokenType.Oraz,
         ["nie"] = TokenType.Nie,
-        ["prawda"] = TokenType.Prawda, // typ tokenu bool i wartosc prawda/falsz
-        ["fałsz"] = TokenType.Fałsz,
+        ["prawda"] = TokenType.Bool,
+        ["fałsz"] = TokenType.Bool,
         ["Run"] = TokenType.Run,
         ["brak"] = TokenType.Brak,
         ["spróbuj"] = TokenType.Spróbuj,
@@ -25,21 +25,24 @@ public sealed class Lexer : ITokenSource
         ["rzuć"] = TokenType.Rzuć,
         ["przerwij"] = TokenType.Przerwij,
         ["kontynuuj"] = TokenType.Kontynuuj,
-        
     };
 
     // jako pola
     private readonly SourceReader _reader;
     private readonly LexerOptions _options;
     private readonly StringBuilder _buffer = new();
+    private SourcePosition _tokenStart;
     private LexerException? _failure;
 
     public Lexer(TextReader reader, LexerOptions? options = null, SourcePosition? start = null)
     {
+        ArgumentNullException.ThrowIfNull(reader);
+
         _failure = null;
         _reader = new SourceReader(reader, start);
         _options = options ?? LexerOptions.Default;
         _reader.NextMove();
+        _tokenStart = _reader.Position;
     }
 
     public Token NextToken()
@@ -63,24 +66,24 @@ public sealed class Lexer : ITokenSource
     public Token ReadToken()
     {
         SkipTrivia();
-        SourcePosition startPos = _reader.Position;
-        return TryReadEof(startPos)
-            ?? TryReadInterpolatedString(startPos)
-            ?? TryReadString(startPos)
-            ?? TryReadNumber(startPos)
-            ?? TryReadIdentifierOrKeyword(startPos)
-            ?? ReadOperatorOrDelimiter(startPos)
-            ?? throw new LexerException($"Nierozpoznany znak '{_reader.Current}'.", startPos);
+        _tokenStart = _reader.Position;
+        return TryReadEof()
+            ?? TryReadInterpolatedString()
+            ?? TryReadString()
+            ?? TryReadNumber()
+            ?? TryReadIdentifierOrKeyword()
+            ?? ReadOperatorOrDelimiter()
+            ?? throw new LexerException($"Nierozpoznany znak '{_reader.Current}'.", _tokenStart);
     }
 
-    private Token? TryReadEof(SourcePosition startPos)
+    private Token? TryReadEof()
     {
         if (!_reader.IsAtEnd)
         {
             return null;
         }
 
-        return new Token(TokenType.Eof, startPos);
+        return new Token(TokenType.Eof, _tokenStart);
     }
 
     private void SkipTrivia()
@@ -105,7 +108,7 @@ public sealed class Lexer : ITokenSource
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamknięty komentarz rozpoczęty tutaj.", commentStart);
+            throw new LexerException("Niezamkniety komentarz rozpoczęty tutaj.", commentStart);
         }
         _reader.NextMove();
         return true;
@@ -122,7 +125,7 @@ public sealed class Lexer : ITokenSource
         return true;
     }
 
-    private Token? TryReadString(SourcePosition startPos)
+    private Token? TryReadString()
     {
         if (_reader.Current != '"')
         {
@@ -130,12 +133,12 @@ public sealed class Lexer : ITokenSource
         }
 
         _reader.NextMove();
-        string value = ReadStringContent(startPos);
+        string value = ReadStringContent();
         _reader.NextMove();
-        return new Token(TokenType.String, value, startPos);
+        return new Token(TokenType.String, value, _tokenStart);
     }
 
-    private string ReadStringContent(SourcePosition startPos)
+    private string ReadStringContent()
     {
         _buffer.Clear();
         while (!_reader.IsAtEnd && _reader.Current != '"')
@@ -143,31 +146,31 @@ public sealed class Lexer : ITokenSource
             char c = _reader.Current;
             if (c == '\\')
             {
-                char resolved = ReadEscapeSequence(startPos);
-                AppendToStringBuffer(resolved, startPos);
+                char resolved = ReadEscapeSequence();
+                AppendToStringBuffer(resolved);
             }
             else
             {
-                AppendToStringBuffer(c, startPos);
+                AppendToStringBuffer(c);
                 _reader.NextMove();
             }
         }
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamkniety tekst rozpoczęty tutaj.", startPos);
+            throw new LexerException("Niezamkniety tekst rozpoczęty tutaj.", _tokenStart);
         }
         return _buffer.ToString();
     }
 
-    private char ReadEscapeSequence(SourcePosition stringStartPos)
+    private char ReadEscapeSequence()
     {
         SourcePosition escapePos = _reader.Position;
         _reader.NextMove();
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", stringStartPos);
+            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", _tokenStart);
         }
 
         char resolved = 
@@ -181,7 +184,7 @@ public sealed class Lexer : ITokenSource
         return resolved;
     }
 
-    private Token? TryReadInterpolatedString(SourcePosition startPos)
+    private Token? TryReadInterpolatedString()
     {
         if (_reader.Current != '$')
         {
@@ -191,73 +194,73 @@ public sealed class Lexer : ITokenSource
         _reader.NextMove();
         if (_reader.Current != '"')
         {
-            throw new LexerException("Oczekiwano '\"' po znaku '$'.", startPos);
+            throw new LexerException("Oczekiwano '\"' po znaku '$'.", _tokenStart);
         }
         
         _reader.NextMove();
-        string raw = ReadRawInterpolatedContent(startPos);
+        string raw = ReadRawInterpolatedContent();
         _reader.NextMove();
-        return new Token(TokenType.InterpolatedString, raw, startPos);
+        return new Token(TokenType.InterpolatedString, raw, _tokenStart);
     }
 
-    private string ReadRawInterpolatedContent(SourcePosition startPos)
+    private string ReadRawInterpolatedContent()
     {
         _buffer.Clear();
         while (!_reader.IsAtEnd && _reader.Current != '"')
         {
             if (_reader.Current == '\\')
             {
-                AppendRawEscape(startPos);
+                AppendRawEscape();
             }
             else
             {
-                AppendToStringBuffer(_reader.Current, startPos);
+                AppendToStringBuffer(_reader.Current);
                 _reader.NextMove();
             }
         }
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamknięty tekst interpolowany rozpoczęty tutaj.", startPos);
+            throw new LexerException("Niezamknięty tekst interpolowany rozpoczęty tutaj.", _tokenStart);
         }
 
         return _buffer.ToString();
     }
 
-    private void AppendRawEscape(SourcePosition stringStartPos)
+    private void AppendRawEscape()
     {
         SourcePosition escapePos = _reader.Position;
-        AppendToStringBuffer('\\', stringStartPos);
+        AppendToStringBuffer('\\');
         _reader.NextMove();
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", stringStartPos);
+            throw new LexerException("Niezamknięty tekst po znaku ucieczki '\\'.", _tokenStart);
         }
 
-        if (StringEscapes.TryResolve(_reader.Current) is null)
+        if (!StringEscapes.IsValid(_reader.Current))
         {
             throw new LexerException($"Nieznana sekwencja ucieczki '\\{_reader.Current}'.", escapePos);
         }
 
-        AppendToStringBuffer(_reader.Current, stringStartPos);
+        AppendToStringBuffer(_reader.Current);
         _reader.NextMove();
     }
 
-    private void AppendToStringBuffer(char c, SourcePosition startPos)
+    private void AppendToStringBuffer(char c)
     {
         if (_buffer.Length >= _options.MaxStringLength)
         {
             throw new LexerException(
                 $"Przekroczono maksymalną długość tekstu ({_options.MaxStringLength} znaków).",
-                startPos
+                _tokenStart
             );
         }
 
         _buffer.Append(c);
     }
 
-    private Token? TryReadNumber(SourcePosition startPos)
+    private Token? TryReadNumber()
     {
         if (!char.IsAsciiDigit(_reader.Current))
         {
@@ -265,8 +268,8 @@ public sealed class Lexer : ITokenSource
         }
 
         int length = 0;
-        decimal mantissa = ReadIntegerPart(startPos, ref length);
-        int fractionDigits = ReadFractionPart(startPos, ref mantissa, ref length);
+        decimal mantissa = ReadIntegerPart(ref length);
+        int fractionDigits = ReadFractionPart(ref mantissa, ref length);
 
         if (IsIdentifierPart(_reader.Current))
         {
@@ -279,10 +282,10 @@ public sealed class Lexer : ITokenSource
         int[] bits = decimal.GetBits(mantissa);
         decimal value = new(bits[0], bits[1], bits[2], isNegative: false, (byte)fractionDigits);
 
-        return new Token(TokenType.Number, value, startPos);
+        return new Token(TokenType.Number, value, _tokenStart);
     }
 
-    private decimal ReadIntegerPart(SourcePosition startPos, ref int length)
+    private decimal ReadIntegerPart(ref int length)
     {
         if (_reader.Current == '0')
         {
@@ -293,7 +296,7 @@ public sealed class Lexer : ITokenSource
             {
                 throw new LexerException(
                     "Literał liczbowy nie może zaczynać się od wiodącego zera.",
-                    startPos
+                    _tokenStart
                 );
             }
 
@@ -301,11 +304,11 @@ public sealed class Lexer : ITokenSource
         }
 
         decimal value = 0m;
-        ReadDigits(startPos, ref value, ref length);
+        ReadDigits(ref value, ref length);
         return value;
     }
 
-    private int ReadFractionPart(SourcePosition startPos, ref decimal mantissa, ref int length)
+    private int ReadFractionPart(ref decimal mantissa, ref int length)
     {
         if (_reader.Current != '.')
         {
@@ -316,7 +319,7 @@ public sealed class Lexer : ITokenSource
         {
             throw new LexerException(
                 $"Przekroczono maksymalną długość literału liczbowego ({_options.MaxNumberLength} znaków).",
-                startPos
+                _tokenStart
             );
         }
 
@@ -328,19 +331,19 @@ public sealed class Lexer : ITokenSource
             throw new LexerException("Oczekiwano cyfry po kropce dziesiętnej.", _reader.Position);
         }
 
-        int fractionDigits = ReadDigits(startPos, ref mantissa, ref length);
+        int fractionDigits = ReadDigits(ref mantissa, ref length);
         if (fractionDigits > 28)
         {
             throw new LexerException(
                 "Przekroczono zakres precyzji literału liczbowego (maksymalnie 28 cyfr po przecinku).",
-                startPos
+                _tokenStart
             );
         }
 
         return fractionDigits;
     }
 
-    private int ReadDigits(SourcePosition startPos, ref decimal mantissa, ref int length)
+    private int ReadDigits(ref decimal mantissa, ref int length)
     {
         int count = 0;
 
@@ -350,14 +353,14 @@ public sealed class Lexer : ITokenSource
             {
                 throw new LexerException(
                     $"Przekroczono maksymalną długość literału liczbowego ({_options.MaxNumberLength} znaków).",
-                    startPos
+                    _tokenStart
                 );
             }
 
             int digit = _reader.Current - '0';
             if (mantissa > (decimal.MaxValue - digit) / 10m)
             {
-                throw new LexerException("Przekroczono zakres literału liczbowego.", startPos);
+                throw new LexerException("Przekroczono zakres literału liczbowego.", _tokenStart);
             }
 
             mantissa = mantissa * 10m + digit;
@@ -372,7 +375,7 @@ public sealed class Lexer : ITokenSource
 
     private static bool IsIdentifierPart(char c) => char.IsLetter(c) || char.IsAsciiDigit(c) || c == '_';
 
-    private Token? TryReadIdentifierOrKeyword(SourcePosition startPos)
+    private Token? TryReadIdentifierOrKeyword()
     {
         if (!char.IsLetter(_reader.Current))
         {
@@ -386,7 +389,7 @@ public sealed class Lexer : ITokenSource
             {
                 throw new LexerException(
                     $"Przekroczono maksymalną długość identyfikatora ({_options.MaxIdentifierLength} znaków).",
-                    startPos
+                    _tokenStart
                 );
             }
             _buffer.Append(_reader.Current);
@@ -394,9 +397,12 @@ public sealed class Lexer : ITokenSource
         }
 
         string word = _buffer.ToString();
+
         return Keywords.TryGetValue(word, out TokenType keywordType)
-            ? new Token(keywordType, startPos)
-            : new Token(TokenType.Identifier, word, startPos);
+            ? keywordType == TokenType.Bool
+                ? new Token(TokenType.Bool, word == "prawda", _tokenStart)
+                : new Token(keywordType, _tokenStart)
+            : new Token(TokenType.Identifier, word, _tokenStart);
     }
 
     private static readonly Dictionary<char, TokenType> SingleCharTokens = new()
@@ -415,14 +421,14 @@ public sealed class Lexer : ITokenSource
         ['}'] = TokenType.RBrace,
     };
 
-    private Token? ReadOperatorOrDelimiter(SourcePosition startPos)
+    private Token? ReadOperatorOrDelimiter()
     {
         char current = _reader.Current;
 
         if (SingleCharTokens.TryGetValue(current, out TokenType singleType))
         {
             _reader.NextMove();
-            return new Token(singleType, startPos);
+            return new Token(singleType, _tokenStart);
         }
 
         switch (current)
@@ -432,42 +438,42 @@ public sealed class Lexer : ITokenSource
                 if (_reader.Current == '-')
                 {
                     _reader.NextMove();
-                    return new Token(TokenType.Assign, startPos);
+                    return new Token(TokenType.Assign, _tokenStart);
                 }
                 if (_reader.Current == '>')
                 {
                     _reader.NextMove();
-                    return new Token(TokenType.NotEqual, startPos);
+                    return new Token(TokenType.NotEqual, _tokenStart);
                 }
                 if (_reader.Current == '=')
                 {
                     _reader.NextMove();
-                    return new Token(TokenType.LessOrEqual, startPos);
+                    return new Token(TokenType.LessOrEqual, _tokenStart);
                 }
-                return new Token(TokenType.Less, startPos);
+                return new Token(TokenType.Less, _tokenStart);
 
             case '>':
                 _reader.NextMove();
                 if (_reader.Current == '=')
                 {
                     _reader.NextMove();
-                    return new Token(TokenType.GreaterOrEqual, startPos);
+                    return new Token(TokenType.GreaterOrEqual, _tokenStart);
                 }
-                return new Token(TokenType.Greater, startPos);
+                return new Token(TokenType.Greater, _tokenStart);
 
             case '?':
                 _reader.NextMove();
                 if (_reader.Current == '.')
                 {
                     _reader.NextMove();
-                    return new Token(TokenType.NullConditionalDot, startPos);
+                    return new Token(TokenType.NullConditionalDot, _tokenStart);
                 }
                 if (_reader.Current == '?')
                 {
                     _reader.NextMove();
-                    return new Token(TokenType.NullCoalescing, startPos);
+                    return new Token(TokenType.NullCoalescing, _tokenStart);
                 }
-                throw new LexerException("Oczekiwano '.' lub '?' po znaku '?'.", startPos);
+                throw new LexerException("Oczekiwano '.' lub '?' po znaku '?'.", _tokenStart);
 
             default:
                 return null;

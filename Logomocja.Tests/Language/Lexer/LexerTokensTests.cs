@@ -33,8 +33,6 @@ public sealed class LexerTokensTests
     [InlineData("lub", TokenType.Lub)]
     [InlineData("oraz", TokenType.Oraz)]
     [InlineData("nie", TokenType.Nie)]
-    [InlineData("prawda", TokenType.Prawda)]
-    [InlineData("fałsz", TokenType.Fałsz)]
     [InlineData("Run", TokenType.Run)]
     [InlineData("brak", TokenType.Brak)]
     [InlineData("spróbuj", TokenType.Spróbuj)]
@@ -47,6 +45,21 @@ public sealed class LexerTokensTests
         List<Token> tokens = TokenizeAll(keyword);
         Assert.Equal(2, tokens.Count);
         Assert.Equal(new Token(expectedType, null, new SourcePosition(1, 1)), tokens[0]);
+        Assert.Equal(TokenType.Eof, tokens[1].Type);
+    }
+
+    [Theory]
+    [InlineData("prawda", true)]
+    [InlineData("fałsz", false)]
+    public void RecognizesBooleanLiterals(string source, bool expectedValue)
+    {
+        List<Token> tokens = TokenizeAll(source);
+
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(
+            new Token(TokenType.Bool, expectedValue, new SourcePosition(1, 1)),
+            tokens[0]
+        );
         Assert.Equal(TokenType.Eof, tokens[1].Type);
     }
 
@@ -267,5 +280,16 @@ public sealed class LexerTokensTests
         List<Token> tokens = TokenizeAll("$\"a\\\"b\"");
 
         Assert.Equal("a\\\"b", tokens[0].Value);
+    }
+
+    [Theory]
+    [InlineData("Prawda")]
+    [InlineData("prawdax")]
+    [InlineData("fałsz1")]
+    public void BooleanLookalikes_AreIdentifiers(string source)
+    {
+        List<Token> tokens = TokenizeAll(source);
+
+        Assert.Equal(TokenType.Identifier, tokens[0].Type);
     }
 }
