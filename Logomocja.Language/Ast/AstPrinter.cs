@@ -12,7 +12,6 @@ public sealed class AstPrinter : IAstVisitor<string>
     public static string Inline(Expression expression) => expression.Accept(new AstPrinter());
 
     private string Indent => new(' ', _indent * 2);
-
     private string VisitIndented(Node node)
     {
         _indent++;
@@ -70,6 +69,9 @@ public sealed class AstPrinter : IAstVisitor<string>
 
     public string VisitCallStatement(CallStatement node) =>
         $"{Indent}{node.Call.Accept(this)}";
+
+    public string VisitMemberAssignmentStatement(MemberAssignmentStatement node) =>
+        $"{Indent}(assign-member {node.Target.Accept(this)} {node.Value.Accept(this)})";
 
     public string VisitRunStatement(RunStatement node)
     {
@@ -166,13 +168,21 @@ public sealed class AstPrinter : IAstVisitor<string>
     public string VisitCallExpression(CallExpression node)
     {
         string args = string.Concat(node.Arguments.Select(a => " " + a.Accept(this)));
-        if (node.Target is null)
-        {
-            return $"(call {node.Name}{args})";
-        }
+        return node.Target is null
+            ? $"(call {node.Name}{args})"
+            : $"(call-on {node.Target.Accept(this)} {node.Name}{args})";
+    }
 
-        string kind = node.IsNullConditional ? "call?" : "call-on";
-        return $"({kind} {node.Target.Accept(this)} {node.Name}{args})";
+    public string VisitNullableCallExpression(NullableCallExpression node)
+    {
+        string args = string.Concat(node.Arguments.Select(a => " " + a.Accept(this)));
+        return $"(call? {node.Target.Accept(this)} {node.Name}{args})";
+    }
+
+    public string VisitMemberAccessExpression(MemberAccessExpression node)
+    {
+        string kind = node.IsNullConditional ? "member?" : "member";
+        return $"({kind} {node.Target.Accept(this)} {node.Name})";
     }
 
     private string FormatPart(InterpolationPart part) => part switch

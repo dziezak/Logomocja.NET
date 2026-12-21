@@ -49,9 +49,9 @@ public sealed class AstPrinterTests
         var target = new IdentifierExpression("ż", Pos);
         var arg = new NumberLiteral(10, Pos);
 
-        var plain = new CallExpression(null, "np", [arg], IsNullConditional: false, Pos);
-        var onTarget = new CallExpression(target, "np", [arg], IsNullConditional: false, Pos);
-        var nullSafe = new CallExpression(target, "pozycja", [], IsNullConditional: true, Pos);
+        var plain = new CallExpression(null, "np", [arg], Pos);
+        var onTarget = new CallExpression(target, "np", [arg], Pos);
+        var nullSafe = new NullableCallExpression(target, "pozycja", [], Pos);
 
         Assert.Equal("(call np 10)", AstPrinter.Inline(plain));
         Assert.Equal("(call-on ż np 10)", AstPrinter.Inline(onTarget));
@@ -85,7 +85,7 @@ public sealed class AstPrinterTests
                         new Block(
                             [
                                 new CallStatement(
-                                    new CallExpression(null, "np", [new IdentifierExpression("bok", Pos)], false, Pos),
+                                    new CallExpression(null, "np", [new IdentifierExpression("bok", Pos)], Pos),
                                     Pos),
                                 new BreakStatement(Pos),
                                 new ContinueStatement(Pos),
@@ -145,5 +145,18 @@ public sealed class AstPrinterTests
             "          (block))))))");
 
         Assert.Equal(expected, AstPrinter.Print(program));
+    }
+    
+    [Fact]
+    public void Inline_And_Print_MemberAccessAndAssignment_FormatsCorrectly()
+    {
+        var target = new IdentifierExpression("a", Pos);
+        var member = new MemberAccessExpression(target, "pos", IsNullConditional: false, Pos);
+        var nullSafeMember = new MemberAccessExpression(target, "pos", IsNullConditional: true, Pos);
+        var assignMember = new MemberAssignmentStatement(member, new NumberLiteral(5, Pos), Pos);
+
+        Assert.Equal("(member a pos)", AstPrinter.Inline(member));
+        Assert.Equal("(member? a pos)", AstPrinter.Inline(nullSafeMember));
+        Assert.Equal("(assign-member (member a pos) 5)", AstPrinter.Print(assignMember));
     }
 }

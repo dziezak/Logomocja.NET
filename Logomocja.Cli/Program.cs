@@ -65,17 +65,13 @@ internal static class Program
             case []:
                 ownsReader = true;
                 return new StringReader("""
-                oto kwadrat(bok) {
-                    powtórz (4) {
-                        np(bok)
-                        pw(90)
-                    }
+                oto kwadrat(x){
+                   wynik x * x 
                 }
-
+                
                 start {
                     x <- 10
-                    pisz($"wynik: {x + 2.5}")
-                    kwadrat(x)
+                    pisz($"wynik: {kwadrat(x) + x} x")
                 }
                 """);
             default:
@@ -84,23 +80,25 @@ internal static class Program
         }
     }
 
-    /*
-    //private static StreamReader OpenFile(string path)
-    private static StreamReader OpenFile(string path)
-    {
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException($"Nie znaleziono pliku '{path}'.", path);
-        }
-
-        //return new StreamReader(path, Encoding.UTF8);
-        return File.OpenText(path);
-    }
-    */
-
     private static TextReader OpenFile(string path)
     {
         FileStream stream = File.OpenRead(path);
         return new StreamReader(stream, Encoding.UTF8);
     }
 }
+
+/*
+                oto kwadrat(bok) {
+       powtórz (4) {
+           np(bok)
+           pw(90)
+       }
+   }
+
+   start {
+       x <- 10
+       pisz($"wynik: {x + 2.5}")
+       kwadrat(x)
+   }
+
+*/

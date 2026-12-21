@@ -21,13 +21,15 @@ public sealed record AssignmentStatement(string Name, Expression Value, SourcePo
 }
 
 // x.np(100), f(1), x?.a().b()
-public sealed record CallStatement(CallExpression Call, SourcePosition Position): Statement(Position)
+public sealed record CallStatement(Expression Call, SourcePosition Position): Statement(Position)
 {
     public override T Accept<T>(IAstVisitor<T> visitor)
     {
         return visitor.VisitCallStatement(this);
     }
 }
+
+
 
 // x.Run() { ... }
 public sealed record RunStatement(
@@ -107,5 +109,18 @@ public sealed record ContinueStatement(SourcePosition Position) : Statement(Posi
     public override T Accept<T>(IAstVisitor<T> visitor)
     {
         return visitor.VisitContinueStatement(this);
+    }
+}
+
+// a.pos <- pos(a, b)
+public sealed record MemberAssignmentStatement(
+    MemberAccessExpression Target,
+    Expression Value,
+    SourcePosition Position
+) : Statement(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitMemberAssignmentStatement(this);
     }
 }

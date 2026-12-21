@@ -5,6 +5,7 @@ namespace Logomocja.Language.Parsing;
 
 public sealed class Parser
 {
+//RZECZY POMOCNICZE    
     private static readonly Dictionary<TokenType, BinaryOperator> ComparisonOperators = new()
     {
         [TokenType.Equal] = BinaryOperator.Equal,
@@ -72,24 +73,28 @@ public sealed class Parser
         return Advance();
     }
 
+// FUNKCJE PROGRAMU:
+    
+    // program = {definicja_procedury}, główny_blok;
     public ProgramNode ParseProgram()
     {
         SourcePosition start = _current.Position;
         var procedures = new List<ProcedureDefinition>();
         
-        while (Check(TokenType.Oto))
+        while (TryParseProcedure() is { } procedure )
         {
-            procedures.Add(ParseProcedure());
+            procedures.Add(procedure);
         }
 
         Expect(TokenType.Start, "'start'");
-        Block main = ParseBlock();
+        Block main = TryParseBlock()
+                     ?? throw new ParserException("Oczekiwano '{' po 'start'.", _current.Position);
         Expect(TokenType.Eof, "końca pliku");
 
         return new ProgramNode(procedures, main, start);
     }
 
-    private Expression ParsePrimary()
+    private Expression? TryParsePrimary()
     {
         Token token = _current;
         switch (token.Type)
@@ -111,32 +116,34 @@ public sealed class Parser
                 return new NullLiteral(token.Position);
 
             case TokenType.Identifier:
-                Advance();
-                if (Check(TokenType.LParen))
-                {
-                    return new CallExpression(
-                        null, (string)token.Value!, ParseArguments(), false, token.Position);
-                }
-                return new IdentifierExpression((string)token.Value!, token.Position);
+                return TryParseCallOrVar();
 
             case TokenType.LParen:
                 Advance();
-                Expression inner = ParseExpression();
+                Expression inner = TryParseExpression()
+                                   ?? throw new ParserException(
+                                       $"Oczekiwano wyrażenia po '(', a znaleziono {_current.Type}.",
+                                       _current.Position
+                                   );
                 Expect(TokenType.RParen, "')'");
                 return inner;
 
             case TokenType.InterpolatedStringStart:
-                return ParseInterpolated();
+                return TryParseInterpolated();
 
             default:
-                throw new ParserException(
-                    $"Oczekiwano wyrażenia, a znaleziono {token.Type}.", token.Position);
+                return null;
         }
     }
 
-    private Expression ParseInterpolated()
+    private Expression? TryParseInterpolated()
     {
-        Token start = Expect(TokenType.InterpolatedStringStart, "'$\"'");
+        if (!Check(TokenType.InterpolatedStringStart))
+        {
+            return null;
+        }
+
+        Token start = Advance();
         var parts = new List<InterpolationPart>();
 
         while (!Check(TokenType.InterpolatedStringEnd) && !Check(TokenType.Eof))
@@ -149,7 +156,11 @@ public sealed class Parser
             else if (Check(TokenType.LBrace))
             {
                 Advance();
-                Expression expr = ParseExpression();
+                Expression expr = TryParseExpression()
+                                  ?? throw new ParserException(
+                                      $"Oczekiwano wyrażenia wewnątrz '{{ ... }}', a znaleziono {_current.Type}.",
+                                      _current.Position
+                                  );
                 Expect(TokenType.RBrace, "'}'");
                 parts.Add(new ExpressionPart(expr));
             }
@@ -166,17 +177,39 @@ public sealed class Parser
         return new InterpolatedString(parts, start.Position);
     }
 
-    private IReadOnlyList<Expression> ParseArguments()
+    // argumenty = wyrażenie , { "," , wyrażenie } ;
+    private IReadOnlyList<Expression>? TryParseArguments()
     {
-        Expect(TokenType.LParen, "'('");
-        var args = new List<Expression>();
-        if (!Check(TokenType.RParen))
+        Expression? first = TryParseExpression();
+        if (first is null)
         {
-            do
-            {
-                args.Add(ParseExpression());
-            } while (Match(TokenType.Comma));
+            return null;
         }
+
+        var args = new List<Expression> { first };
+        while (Match(TokenType.Comma))
+        {
+            args.Add(
+                TryParseExpression()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po ',', a znaleziono {_current.Type}.",
+                    _current.Position
+                )
+            );
+        }
+
+        return args;
+    }
+    
+    // "(" , [ argumenty ] , ")"
+    private IReadOnlyList<Expression>? TryParseCallArguments()
+    {
+        if (!Match(TokenType.LParen))
+        {
+            return null;
+        }
+
+        IReadOnlyList<Expression> args = TryParseArguments() ?? [];
         Expect(TokenType.RParen, "')'");
         return args;
     }
@@ -184,147 +217,277 @@ public sealed class Parser
     //do testow sie przyda
     public Expression ParseSingleExpression()
     {
-        Expression expr = ParseExpression();
+        Expression expr = TryParseExpression()
+                          ?? throw new ParserException(
+                              $"Oczekiwano wyrażenia, a znaleziono {_current.Type}.",
+                              _current.Position
+                          );
         Expect(TokenType.Eof, "końca wejścia");
         return expr;
     }
 
-    public Expression ParseExpression() => ParseOr();
+    public Expression? TryParseExpression() => TryParseOr();
 
-    private Expression ParseOr()
+    private Expression? TryParseOr()
     {
-        Expression left = ParseAnd();
+        Expression? left = TryParseAnd();
+        if (left is null)
+        {
+            return null;
+        }
+
         while (Check(TokenType.Lub))
         {
             Token op = Advance();
-            left = new BinaryExpression(left, BinaryOperator.Or, ParseAnd(), op.Position);
+            Expression right = TryParseAnd()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po 'lub', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            left = new BinaryExpression(left, BinaryOperator.Or, right, op.Position);
         }
+
         return left;
     }
 
-    private Expression ParseAnd()
+    private Expression? TryParseAnd()
     {
-        Expression left = ParseNot();
+        Expression? left = TryParseNot();
+        if (left is null)
+        {
+            return null;
+        }
+
         while (Check(TokenType.Oraz))
         {
             Token op = Advance();
-            left = new BinaryExpression(left, BinaryOperator.And, ParseNot(), op.Position);
+            Expression right = TryParseNot()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po 'oraz', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            left = new BinaryExpression(left, BinaryOperator.And, right, op.Position);
         }
+
         return left;
     }
 
-    // negacja = ["nie"], porównanie
-    private Expression ParseNot()
+    // negacja = [ "nie" ] , porównanie ;
+    private Expression? TryParseNot()
     {
         if (Check(TokenType.Nie))
         {
             Token op = Advance();
-            return new UnaryExpression(UnaryOperator.Not, ParseComparison(), op.Position);
+            Expression operand = TryParseComparison()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po 'nie', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            return new UnaryExpression(UnaryOperator.Not, operand, op.Position);
         }
-        return ParseComparison();
+
+        return TryParseComparison();
     }
 
-    private Expression ParseComparison()
+    private Expression? TryParseComparison()
     {
-        Expression left = ParseSum();
+        Expression? left = TryParseSum();
+        if (left is null)
+        {
+            return null;
+        }
+
         if (ComparisonOperators.TryGetValue(_current.Type, out BinaryOperator op))
         {
             Token token = Advance();
-            return new BinaryExpression(left, op, ParseSum(), token.Position);
+            Expression right = TryParseSum()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po operatorze porównania, a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            return new BinaryExpression(left, op, right, token.Position);
         }
+
         return left;
     }
 
-    private Expression ParseSum()
+    private Expression? TryParseSum()
     {
-        Expression left = ParseProduct();
+        Expression? left = TryParseProduct();
+        if (left is null)
+        {
+            return null;
+        }
+
         while (AdditiveOperators.TryGetValue(_current.Type, out BinaryOperator op))
         {
             Token token = Advance();
-            left = new BinaryExpression(left, op, ParseProduct(), token.Position);
+            Expression right = TryParseProduct()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po operatorze '{token.Type}', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            left = new BinaryExpression(left, op, right, token.Position);
         }
+
         return left;
     }
 
-    private Expression ParseProduct()
+    private Expression? TryParseProduct()
     {
-        Expression left = ParseUnary();
+        Expression? left = TryParseUnary();
+        if (left is null)
+        {
+            return null;
+        }
+
         while (MultiplicativeOperators.TryGetValue(_current.Type, out BinaryOperator op))
         {
             Token token = Advance();
-            left = new BinaryExpression(left, op, ParseUnary(), token.Position);
+            Expression right = TryParseUnary()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po operatorze '{token.Type}', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            left = new BinaryExpression(left, op, right, token.Position);
         }
+
         return left;
     }
 
-    // jednoargumentowy = ["-"], domyślna
-    private Expression ParseUnary()
+    // jednoargumentowy = [ "-" ] , domyślna ;
+    private Expression? TryParseUnary()
     {
         if (Check(TokenType.Minus))
         {
             Token op = Advance();
-            return new UnaryExpression(UnaryOperator.Negate, ParseDefault(), op.Position);
+            Expression operand = TryParseDefault()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po '-', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
+            return new UnaryExpression(UnaryOperator.Negate, operand, op.Position);
         }
-        return ParseDefault();
+
+        return TryParseDefault();
     }
 
-    // domyślna = czynnik, { "??", ["-"], czynnik }
-    private Expression ParseDefault()
+    // domyślna = czynnik , { "??" , [ "-" ] , czynnik } ;
+    private Expression? TryParseDefault()
     {
-        Expression left = ParseFactor();
+        Expression? left = TryParseFactor();
+        if (left is null)
+        {
+            return null;
+        }
+
         while (Check(TokenType.NullCoalescing))
         {
             Token op = Advance();
-            Expression right = ParseOptionalNegatedFactor();
+            Expression right = TryParseOptionalNegatedFactor()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po '??', a znaleziono {_current.Type}.",
+                    _current.Position
+                );
             left = new BinaryExpression(left, BinaryOperator.NullCoalescing, right, op.Position);
         }
+
         return left;
     }
 
-    private Expression ParseOptionalNegatedFactor()
+    private Expression? TryParseOptionalNegatedFactor()
     {
         if (Check(TokenType.Minus))
         {
             Token minus = Advance();
-            return new UnaryExpression(UnaryOperator.Negate, ParseFactor(), minus.Position);
+            Expression operand = TryParseFactor()
+                ?? throw new ParserException(
+                    $"Oczekiwano wyrażenia po '-', a znaleziono {_current.Type}.",
+                _current.Position
+            );
+        return new UnaryExpression(UnaryOperator.Negate, operand, minus.Position);
         }
-        return ParseFactor();
+
+        return TryParseFactor();
+    }
+        
+    // CallOrVar = identyfikator , [ "(" , argumenty , ")" ] ;
+    private Expression? TryParseCallOrVar(Expression? target = null, bool nullConditional = false)
+    {
+        if (!Check(TokenType.Identifier))
+        {
+            return null;
+        }
+
+        Token name = Advance();
+        IReadOnlyList<Expression>? args = TryParseCallArguments();
+
+        if (args is not null)
+        {
+            return nullConditional
+                ? new NullableCallExpression(target!, (string)name.Value!, args, name.Position)
+                : new CallExpression(target, (string)name.Value!, args, name.Position);
+        }
+
+        return target is null
+            ? new IdentifierExpression((string)name.Value!, name.Position)
+            : new MemberAccessExpression(target, (string)name.Value!, nullConditional, name.Position);
     }
 
-    // czynnik = podstawowy, { ("." | "?."), identyfikator, argumenty }
-    private Expression ParseFactor()
+    // czynnik = podstawowy, { ("." | "?."), {czesc_metody} ; 
+    // czesc_metody = ( ".", | "?." ) , CallOrVar ;
+    private Expression? TryParseFactor()
     {
-        Expression target = ParsePrimary();
+
+        Expression? target = TryParsePrimary();
+        if (target is null)
+        {
+            return null;
+        }
+
         while (Check(TokenType.Dot) || Check(TokenType.NullConditionalDot))
         {
             bool nullConditional = Advance().Type == TokenType.NullConditionalDot;
-            Token name = Expect(TokenType.Identifier, "nazwy metody");
-            target = new CallExpression(
-                target, (string)name.Value!, ParseArguments(), nullConditional, name.Position);
+            target = TryParseCallOrVar(target, nullConditional)
+                     ?? throw new ParserException(
+                         $"Oczekiwano nazwy metody lub właściwości, a znaleziono {_current.Type}.",
+                         _current.Position
+                     );
         }
+
         return target;
     }
 
-    public Block ParseBlock()
+    public Block? TryParseBlock() 
     {
-        Token open = Expect(TokenType.LBrace, "'{'");
+        if (!Check(TokenType.LBrace))
+        {
+            return null;
+        }
+
+        Token open = Advance();
         var statements = new List<Statement>();
 
         while (!Check(TokenType.RBrace) && !Check(TokenType.Eof))
         {
-            statements.Add(ParseStatement());
+            Statement statement = TryParseStatement()
+                                  ?? throw new ParserException(
+                                      $"Oczekiwano instrukcji, a znaleziono {_current.Type}.",
+                                      _current.Position
+                                  );
+            statements.Add(statement);
         }
 
         Expect(TokenType.RBrace, "'}'");
         return new Block(statements, open.Position);
     }
-
-    private ProcedureDefinition ParseProcedure()
+    
+    private IReadOnlyList<string>? TryParseParameters()
     {
-        Token oto = Expect(TokenType.Oto, "'oto'");
-        Token name = Expect(TokenType.Identifier, "nazwy procedury");
-
-        Expect(TokenType.LParen, "'('");
+        if (!Match(TokenType.LParen))
+        {
+            return null;
+        }
         var parameters = new List<string>();
         if (!Check(TokenType.RParen))
         {
@@ -335,132 +498,192 @@ public sealed class Parser
             } while (Match(TokenType.Comma));
         }
         Expect(TokenType.RParen, "')'");
+        return parameters;
+    }
 
-        Block body = ParseBlock();
+    private ProcedureDefinition? TryParseProcedure()
+    {
+        if (!Check(TokenType.Oto))
+        {
+            return null;
+        }
+
+        Token oto = Advance();
+        Token name = Expect(TokenType.Identifier, "nazwy procedury");
+        IReadOnlyList<string> parameters = TryParseParameters()
+            ?? throw new ParserException(
+                $"Oczekiwano '(' po nazwie procedury '{name.Value}', a znaleziono {_current.Type}.",
+                _current.Position
+            );
+        Block body = TryParseBlock()
+                     ?? throw new ParserException("Oczekiwano '{' w definicji procedury.", _current.Position);
+        
         return new ProcedureDefinition((string)name.Value!, parameters, body, oto.Position);
     }
-
-    private Statement ParseStatement()
+    
+    private Statement? TryParseStatement()
     {
-        switch (_current.Type)
-        {
-            case TokenType.Identifier:
-                return ParseIdentifierStatement();
-            case TokenType.Jeżeli:
-                return ParseIf();
-            case TokenType.Powtórz:
-                return ParseRepeat();
-            case TokenType.Spróbuj:
-                return ParseTry();
-            case TokenType.Rzuć:
-                return ParseThrow();
-            case TokenType.Wynik:
-                return ParseReturn();
-            case TokenType.Przerwij:
-                return ParseLoopControl(isBreak: true);
-            case TokenType.Kontynuuj:
-                return ParseLoopControl(isBreak: false);
-            default:
-                throw new ParserException(
-                    $"Oczekiwano instrukcji, a znaleziono {_current.Type}.",
-                    _current.Position
-                );
-        }
+        return TryParseIdentifierStatement()
+            ?? TryParseIf()
+            ?? TryParseRepeat()
+            ?? TryParseTry()
+            ?? TryParseThrow()
+            ?? TryParseReturn()
+            ?? TryParseBreak()
+            ?? TryParseContinue();
     }
 
-    private IfStatement ParseIf()
+    private IfStatement? TryParseIf()
     {
-        Token start = Expect(TokenType.Jeżeli, "'jeżeli'");
+        if (!Check(TokenType.Jeżeli))
+        {
+            return null;
+        }
+
+        Token start = Advance();
         Expect(TokenType.LParen, "'('");
-        Expression condition = ParseExpression();
+        Expression condition = TryParseExpression()
+                               ?? throw new ParserException("Oczekiwano warunku w 'jeżeli'.", _current.Position);
         Expect(TokenType.RParen, "')'");
-        Block then = ParseBlock();
+        Block then = TryParseBlock()
+                     ?? throw new ParserException("Oczekiwano '{' po warunku 'jeżeli'.", _current.Position);
 
         Block? otherwise = null;
         if (Match(TokenType.Inaczej))
         {
-            if (Check(TokenType.Jeżeli))
-            {
-                Token pos = _current;
-                IfStatement nested = ParseIf();
-                otherwise = new Block([nested], pos.Position);
-            }
-            else
-            {
-                otherwise = ParseBlock();
-            }
+            Token pos = _current;
+            IfStatement? nested = TryParseIf();
+            otherwise = nested is not null
+                ? new Block([nested], pos.Position)
+                : TryParseBlock()
+                  ?? throw new ParserException("Oczekiwano '{' lub 'jeżeli' po 'inaczej'.", _current.Position);
         }
 
         return new IfStatement(condition, then, otherwise, start.Position);
     }
 
-    private RepeatStatement ParseRepeat()
+    private RepeatStatement? TryParseRepeat()
     {
-        Token start = Expect(TokenType.Powtórz, "'powtórz'");
+        if (!Check(TokenType.Powtórz))
+        {
+            return null;
+        }
+
+        Token start = Advance();
         Expect(TokenType.LParen, "'('");
-        Expression count = ParseExpression();
+        Expression count = TryParseExpression()
+                           ?? throw new ParserException("Oczekiwano wyrażenia w 'powtórz'.", _current.Position);
         Expect(TokenType.RParen, "')'");
 
         _loopDepth++;
-        Block body = ParseBlock();
+        Block body = TryParseBlock()
+                     ?? throw new ParserException("Oczekiwano '{' po 'powtórz'.", _current.Position);
         _loopDepth--;
 
         return new RepeatStatement(count, body, start.Position);
     }
 
-    private TryStatement ParseTry()
+    private TryStatement? TryParseTry()
     {
-        Token start = Expect(TokenType.Spróbuj, "'spróbuj'");
-        Block body = ParseBlock();
+        if (!Check(TokenType.Spróbuj))
+        {
+            return null;
+        }
+
+        Token start = Advance();
+        Block body = TryParseBlock()
+                     ?? throw new ParserException("Oczekiwano '{' po 'spróbuj'.", _current.Position);
         Expect(TokenType.Złap, "'złap'");
         Expect(TokenType.LParen, "'('");
         Token error = Expect(TokenType.Identifier, "nazwy zmiennej błędu");
         Expect(TokenType.RParen, "')'");
-        Block handler = ParseBlock();
+        Block handler = TryParseBlock()
+                        ?? throw new ParserException("Oczekiwano '{' po 'złap'.", _current.Position);
 
         return new TryStatement(body, (string)error.Value!, handler, start.Position);
     }
 
-    private ThrowStatement ParseThrow()
+    private ThrowStatement? TryParseThrow()
     {
-        Token start = Expect(TokenType.Rzuć, "'rzuć'");
-        return new ThrowStatement(ParseExpression(), start.Position);
+        if (!Check(TokenType.Rzuć))
+        {
+            return null;
+        }
+
+        Token start = Advance();
+        Expression value = TryParseExpression()
+                           ?? throw new ParserException("Oczekiwano wyrażenia po 'rzuć'.", _current.Position);
+        return new ThrowStatement(value, start.Position);
     }
 
-    private ReturnStatement ParseReturn()
+    private ReturnStatement? TryParseReturn()
     {
-        Token start = Expect(TokenType.Wynik, "'wynik'");
-        return new ReturnStatement(ParseExpression(), start.Position);
+        if (!Check(TokenType.Wynik))
+        {
+            return null;
+        }
+
+        Token start = Advance();
+        Expression value = TryParseExpression()
+                           ?? throw new ParserException("Oczekiwano wyrażenia po 'wynik'.", _current.Position);
+        return new ReturnStatement(value, start.Position);
     }
 
-    private Statement ParseLoopControl(bool isBreak)
+    private Statement? TryParseBreak()
     {
+        if (!Check(TokenType.Przerwij))
+        {
+            return null;
+        }
+
         Token start = Advance();
         if (_loopDepth == 0)
         {
-            string keyword = isBreak ? "przerwij" : "kontynuuj";
-            throw new ParserException($"'{keyword}' jest dozwolone tylko wewnątrz pętli.", start.Position);
+            throw new ParserException("'przerwij' jest dozwolone tylko wewnątrz pętli.", start.Position);
         }
 
-        return isBreak
-            ? new BreakStatement(start.Position)
-            : new ContinueStatement(start.Position);
+        return new BreakStatement(start.Position);
     }
 
-    private Statement ParseIdentifierStatement()
+    private Statement? TryParseContinue()
     {
-        Token id = Expect(TokenType.Identifier, "identyfikatora");
+        if (!Check(TokenType.Kontynuuj))
+        {
+            return null;
+        }
+
+        Token start = Advance();
+        if (_loopDepth == 0)
+        {
+            throw new ParserException("'kontynuuj' jest dozwolone tylko wewnątrz pętli.", start.Position);
+        }
+
+        return new ContinueStatement(start.Position);
+    }
+
+    private Statement? TryParseIdentifierStatement()
+    {
+        if (!Check(TokenType.Identifier))
+        {
+            return null;
+        }
+
+        Token id = Advance();
         string name = (string)id.Value!;
 
+        // Proste przypisanie: x <- wyrażenie
         if (Match(TokenType.Assign))
         {
-            return new AssignmentStatement(name, ParseExpression(), id.Position);
+            Expression value = TryParseExpression()
+                               ?? throw new ParserException("Oczekiwano wyrażenia po '<-'.", _current.Position);
+            return new AssignmentStatement(name, value, id.Position);
         }
 
         Expression target;
-        if (Check(TokenType.LParen))
+        IReadOnlyList<Expression>? args = TryParseCallArguments();
+        if (args is not null)
         {
-            target = new CallExpression(null, name, ParseArguments(), false, id.Position);
+            target = new CallExpression(null, name, args, id.Position);
         }
         else if (Check(TokenType.Dot) || Check(TokenType.NullConditionalDot))
         {
@@ -486,17 +709,36 @@ public sealed class Parser
 
                 int savedDepth = _loopDepth;
                 _loopDepth = 0;
-                Block body = ParseBlock();
+                Block body = TryParseBlock()
+                             ?? throw new ParserException("Oczekiwano '{' po 'Run()'.", _current.Position);
                 _loopDepth = savedDepth;
 
                 return new RunStatement(target, body, nullConditional, id.Position);
             }
 
-            Token method = Expect(TokenType.Identifier, "nazwy metody");
-            target = new CallExpression(
-                target, (string)method.Value!, ParseArguments(), nullConditional, method.Position);
+            target = TryParseCallOrVar(target, nullConditional)
+                ?? throw new ParserException(
+                    $"Oczekiwano nazwy metody lub właściwości, a znaleziono {_current.Type}.",
+                    _current.Position
+                );
         }
 
-        return new CallStatement((CallExpression)target, id.Position);
+        // Przypisanie do atrybutu: a.pos <- pos(a, b) (blokuje a?.pos <- ...)
+        if (target is MemberAccessExpression { IsNullConditional: false } member && Match(TokenType.Assign))
+        {
+            Expression value = TryParseExpression()
+                               ?? throw new ParserException("Oczekiwano wyrażenia po '<-'.", _current.Position);
+            return new MemberAssignmentStatement(member, value, id.Position);
+        }
+
+        if (target is CallExpression or NullableCallExpression)
+        {
+            return new CallStatement(target, id.Position);
+        }
+
+        throw new ParserException(
+            $"Odczyt właściwości nie jest instrukcją. Oczekiwano '<-' lub wywołania metody, a znaleziono {_current.Type}.",
+            _current.Position
+        );
     }
 }

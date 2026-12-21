@@ -149,7 +149,8 @@ public sealed class ParserProgramTests
         Assert.Equal("e", tryStatement.ErrorName);
 
         var print = Assert.IsType<CallStatement>(statements[7]);
-        var interpolated = Assert.IsType<InterpolatedString>(Assert.Single(print.Call.Arguments));
+        var call = Assert.IsType<CallExpression>(print.Call);
+        var interpolated = Assert.IsType<InterpolatedString>(Assert.Single(call.Arguments));
         Assert.Equal(2, interpolated.Parts.Count);
     }
 

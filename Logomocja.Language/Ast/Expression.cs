@@ -119,7 +119,6 @@ public sealed record CallExpression(
     Expression? Target,
     string Name,
     IReadOnlyList<Expression> Arguments,
-    bool IsNullConditional,
     SourcePosition Position
 ) : Expression(Position)
 {
@@ -129,3 +128,31 @@ public sealed record CallExpression(
     }
 }
 
+// x?.f(a) -> Target jest wymagany (nie ma sensu ?. bez obiektu)
+public sealed record NullableCallExpression(
+    Expression Target,
+    string Name,
+    IReadOnlyList<Expression> Arguments,
+    SourcePosition Position
+) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitNullableCallExpression(this);
+    }
+}
+
+// x.pos -> Target == x, Name == "pos", IsNullConditional == false
+// x?.pos -> Target == x, Name == "pos", IsNullConditional == true
+public sealed record MemberAccessExpression(
+    Expression Target,
+    string Name,
+    bool IsNullConditional,
+    SourcePosition Position
+) : Expression(Position)
+{
+    public override T Accept<T>(IAstVisitor<T> visitor)
+    {
+        return visitor.VisitMemberAccessExpression(this);
+    }
+}

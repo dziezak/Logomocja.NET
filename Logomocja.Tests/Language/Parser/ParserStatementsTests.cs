@@ -59,19 +59,21 @@ public sealed class ParserStatementsTests
     public void FreeCallStatement_HasNoTarget()
     {
         var s = Assert.IsType<CallStatement>(ParseSingleStatement("f(1, 2)"));
+        var call = Assert.IsType<CallExpression>(s.Call);
 
-        Assert.Null(s.Call.Target);
-        Assert.Equal("f", s.Call.Name);
-        Assert.Equal(2, s.Call.Arguments.Count);
+        Assert.Null(call.Target);
+        Assert.Equal("f", call.Name);
+        Assert.Equal(2, call.Arguments.Count);
     }
 
     [Fact]
     public void MethodCallStatement_HasIdentifierTarget()
     {
         var s = Assert.IsType<CallStatement>(ParseSingleStatement("x.np(100)"));
+        var call = Assert.IsType<CallExpression>(s.Call);
 
-        Assert.Equal("(call-on x np 100)", AstPrinter.Inline(s.Call));
-        Assert.False(s.Call.IsNullConditional);
+        Assert.Equal("(call-on x np 100)", AstPrinter.Inline(call));
+        Assert.NotNull(call.Target);
     }
 
     [Theory]
@@ -292,9 +294,9 @@ public sealed class ParserStatementsTests
     }
 
     [Fact]
-    public void ParseBlock_WithoutOpeningBrace_Throws()
+    public void ParseBlock_WithoutOpeningBrace_ReturnsNull()
     {
-        Assert.Throws<ParserException>(() => ParseBlockText("x <- 1 }"));
+        Assert.Null(ParseBlockText("x <- 1 }"));
     }
 
     [Fact]

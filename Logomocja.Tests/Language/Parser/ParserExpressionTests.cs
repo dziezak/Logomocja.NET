@@ -100,17 +100,15 @@ public sealed class ParserExpressionsTests
     }
 
     [Fact]
-    public void NullConditionalFlag_IsSetOnlyForQuestionDot()
+    public void CallExpressions_UseDistinctTypesForDotAndQuestionDot()
     {
         var plain = Assert.IsType<CallExpression>(ParseExpr("x.m()"));
-        var conditional = Assert.IsType<CallExpression>(ParseExpr("x?.m()"));
+        var conditional = Assert.IsType<NullableCallExpression>(ParseExpr("x?.m()"));
         var free = Assert.IsType<CallExpression>(ParseExpr("f()"));
 
-        Assert.False(plain.IsNullConditional);
-        Assert.True(conditional.IsNullConditional);
-        Assert.False(free.IsNullConditional);
-        Assert.Null(free.Target);
         Assert.NotNull(plain.Target);
+        Assert.NotNull(conditional.Target);
+        Assert.Null(free.Target);
     }
 
     [Fact]
@@ -149,7 +147,6 @@ public sealed class ParserExpressionsTests
     [InlineData("x.1")]
     [InlineData("x?.")]
     [InlineData("x.(1)")]
-    [InlineData("x.m")]
     [InlineData("f(1,")]
     [InlineData("f(1 2)")]
     [InlineData("f(,)")]

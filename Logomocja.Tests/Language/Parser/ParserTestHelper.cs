@@ -13,7 +13,7 @@ public static class ParserTestHelper
 
     public static string Tree(string source) => AstPrinter.Inline(ParseExpr(source));
 
-    public static Block ParseBlockText(string source) => Create(source).ParseBlock();
+    public static Block ParseBlockText(string source) => Create(source).TryParseBlock();
 
     public static Statement ParseSingleStatement(string source) => Assert.Single(ParseBlockText("{ " + source + " }").Statements);
 

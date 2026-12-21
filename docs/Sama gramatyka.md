@@ -48,12 +48,13 @@ jednoargumentowy        = ["-"] , domyślna ;
 domyślna                = czynnik, { "??", [ "-" ], czynnik } ;
 
 czynnik                 = podstawowy, {część_metody};
-część_metody            = ("." | "?." ), identyfikator, argumenty ;
+część_metody            = ("." | "?." ), CallOrVar ;
+CallOrVar               = identyfikator, [ "(", argumenty, ")" ]
 podstawowy              = liczba
       | tekst
       | tekst_interpolowany
       | "prawda" | "fałsz" | "brak"
-      | identyfikator, [ argumenty ]
+      | CallOrVar 
       | "(" , wyrażenie , ")" ;
 
 operator_porównania     = "=" | "<>" | "<" | ">" | "<=" | ">=" ;

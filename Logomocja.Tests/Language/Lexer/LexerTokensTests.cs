@@ -405,4 +405,39 @@ public sealed class LexerTokensTests
 
         Assert.Equal(TokenType.Identifier, tokens[0].Type);
     }
+    
+    [Fact]
+    public void Tokenize_CallOrVar_And_PropertyAccess_ProducesExpectedTokens()
+    {
+        const string source = "a.pos <- pos(a, b)\na?.pos";
+        var lexer = new Logomocja.Language.Lexing.Lexer(new StringReader(source));
+
+        var tokens = new List<Token>();
+        Token token;
+        do
+        {
+            token = lexer.NextToken();
+            tokens.Add(token);
+        } while (token.Type != TokenType.Eof);
+
+        Assert.Equal(
+            [
+                (TokenType.Identifier, (object?)"a"),
+                (TokenType.Dot, null),
+                (TokenType.Identifier, "pos"),
+                (TokenType.Assign, null),
+                (TokenType.Identifier, "pos"),
+                (TokenType.LParen, null),
+                (TokenType.Identifier, "a"),
+                (TokenType.Comma, null),
+                (TokenType.Identifier, "b"),
+                (TokenType.RParen, null),
+                (TokenType.Identifier, "a"),
+                (TokenType.NullConditionalDot, null),
+                (TokenType.Identifier, "pos"),
+                (TokenType.Eof, null),
+            ],
+            tokens.Select(t => (t.Type, t.Value)).ToArray()
+        );
+    }
 }

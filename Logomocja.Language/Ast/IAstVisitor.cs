@@ -31,4 +31,7 @@ public interface IAstVisitor<out T>
     T VisitUnaryExpression(UnaryExpression node);
     T VisitBinaryExpression(BinaryExpression node);
     T VisitCallExpression(CallExpression node);
+    T VisitNullableCallExpression(NullableCallExpression node);
+    T VisitMemberAccessExpression(MemberAccessExpression node);
+    T VisitMemberAssignmentStatement(MemberAssignmentStatement node);
 }
