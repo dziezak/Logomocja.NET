@@ -382,7 +382,7 @@ public class WorldTests
         Assert.Single(r.Lines);
         Assert.Throws<TurtleNotFoundException>(() => w.GetTurtle("a"));
         var remaining = Assert.Single(w.Turtles);
-        Assert.Equal(World.DefaultTurtleNme, remaining.Name);
+        Assert.Equal(World.DefaultTurtleName, remaining.Name);
     }
 
     [Fact]

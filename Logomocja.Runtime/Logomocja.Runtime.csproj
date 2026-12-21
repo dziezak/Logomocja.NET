@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Logomocja.Core\Logomocja.Core.csproj" />
+    <ProjectReference Include="..\Logomocja.Language\Logomocja.Language.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
