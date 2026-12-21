@@ -49,4 +49,18 @@ public class Turtle
          ? new FilledPolygon(Name, path, FillColor)
          : null;
    }
+
+   public Drawable? SetPosition(Position target) => MoveTo(target);
+
+   public void SetHeading(float deg) => Heading = Normalize(deg);
+
+   public Drawable? Home()
+   {
+      Drawable? seg = MoveTo(new Position(0, 0));
+      Heading = 0f;
+      return seg;
+   }
+
+   public Drawable? Circle(float radius) =>
+      IsPenDown ? new Circle(Name, Pos, radius, PenColor, PenSize) : null;
 }

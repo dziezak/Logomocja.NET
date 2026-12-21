@@ -3,7 +3,7 @@ namespace Logomocja.Core;
 
 public sealed class World
 {
-    public const string DefaultTurtleNme = "logi";
+    public const string DefaultTurtleName = "logi";
     
     private readonly Dictionary<string, Turtle> _turtles = new();
     private readonly bool _createDefaultTurtle;
@@ -13,7 +13,7 @@ public sealed class World
     public World(bool createDefaultTurtle = true)
     {
         _createDefaultTurtle = createDefaultTurtle;
-        if (createDefaultTurtle) CreateTurtle(DefaultTurtleNme);
+        if (createDefaultTurtle) CreateTurtle(DefaultTurtleName);
     }
 
     public Turtle CreateTurtle(string name)
@@ -42,7 +42,7 @@ public sealed class World
     {
         _turtles.Clear();
         Canvas.Clear();
-        if (_createDefaultTurtle) CreateTurtle(DefaultTurtleNme);
+        if (_createDefaultTurtle) CreateTurtle(DefaultTurtleName);
     }
 
     public void Render(IRenderer r)
