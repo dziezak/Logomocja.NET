@@ -7,6 +7,7 @@
   </Folder>
   <Project Path="Logomocja.Cli/Logomocja.Cli.csproj" />
   <Project Path="Logomocja.Core/Logomocja.Core.csproj" />
+  <Project Path="Logomocja.Editor/Logomocja.Editor.csproj" />
   <Project Path="Logomocja.Language/Logomocja.Language.csproj" />
   <Project Path="Logomocja.Runtime/Logomocja.Runtime.csproj" />
   <Project Path="Logomocja.Tests/Logomocja.Tests.csproj" />

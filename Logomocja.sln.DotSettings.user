@@ -1,40 +1,18 @@
 ﻿<wpf:ResourceDictionary xml:space="preserve" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:ss="urn:shemas-jetbrains-com:settings-storage-xaml" xmlns:wpf="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=0003c90b_002Defe8_002D4f8f_002Db94f_002D820b5c986beb/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Session #4" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
-  &lt;And&gt;
-    &lt;Namespace&gt;Logomocja.Tests.Parsing&lt;/Namespace&gt;
-    &lt;Project Location="/Users/korne/Developer/Github/Politechnika/Logomocja.NET/Logomocja.Tests" Presentation="&amp;lt;Logomocja.Tests&amp;gt;" /&gt;
-  &lt;/And&gt;
+	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=558f7043_002D30c7_002D40b9_002Daaeb_002Dc5e7502f8ef0/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" IsActive="True" Name="All tests from &amp;lt;Logomocja.Tests&amp;gt;" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
+  &lt;Project Location="/Users/korne/Developer/Github/Politechnika/Logomocja.NET/Logomocja.Tests" Presentation="&amp;lt;Logomocja.Tests&amp;gt;" /&gt;
 &lt;/SessionState&gt;</s:String>
-	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=0e65ad7e_002Ddbc8_002D46a9_002D8f42_002D9661476c927a/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Session" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
-  &lt;And&gt;
-    &lt;Namespace&gt;Logomocja.Tests.Parsing&lt;/Namespace&gt;
-    &lt;Project Location="/Users/korne/Developer/Github/Politechnika/Logomocja.NET/Logomocja.Tests" Presentation="&amp;lt;Logomocja.Tests&amp;gt;" /&gt;
-  &lt;/And&gt;
-&lt;/SessionState&gt;</s:String>
-	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=0ee68b9d_002D78a8_002D492e_002D89db_002Df798f031ebd5/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" IsActive="True" Name="Session #5" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
-  &lt;And&gt;
-    &lt;Namespace&gt;Logomocja.Tests&lt;/Namespace&gt;
-    &lt;Project Location="/Users/korne/Developer/Github/Politechnika/Logomocja.NET/Logomocja.Tests" Presentation="&amp;lt;Logomocja.Tests&amp;gt;" /&gt;
-  &lt;/And&gt;
-&lt;/SessionState&gt;</s:String>
-	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=30454026_002D6f4f_002D45ad_002D871a_002Dfe4cb1402ad0/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Session #3" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
-  &lt;And&gt;
-    &lt;Namespace&gt;Logomocja.Tests.Parsing&lt;/Namespace&gt;
-    &lt;Project Location="/Users/korne/Developer/Github/Politechnika/Logomocja.NET/Logomocja.Tests" Presentation="&amp;lt;Logomocja.Tests&amp;gt;" /&gt;
-  &lt;/And&gt;
-&lt;/SessionState&gt;</s:String>
+	
+	
+	
+	
 	
 	
 	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=58c56b00_002Df81e_002D48fd_002Da74f_002Dc8e84271fcf4/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Continuous Testing" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
   &lt;Solution /&gt;
 &lt;/SessionState&gt;</s:String>
 	
-	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=7d476968_002Dc9f8_002D4e55_002Dbdfe_002Df40f5eff8305/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Session #2" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
-  &lt;And&gt;
-    &lt;Namespace&gt;Logomocja.Tests.Parsing&lt;/Namespace&gt;
-    &lt;Project Location="/Users/korne/Developer/Github/Politechnika/Logomocja.NET/Logomocja.Tests" Presentation="&amp;lt;Logomocja.Tests&amp;gt;" /&gt;
-  &lt;/And&gt;
-&lt;/SessionState&gt;</s:String>
+	
 	
 	
 	
