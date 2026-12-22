@@ -113,6 +113,8 @@ public sealed class Interpreter : IAstVisitor<object?>
             _env = previousEnv;
         }
     }
+    
+    // rzeczy zmieniajace stan
 
     public object? VisitAssignmentStatement(AssignmentStatement node)
     {
@@ -343,7 +345,6 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitBinaryExpression(BinaryExpression node)
     {
-        // Operatory leniwe (oraz, lub, ??) – nie obliczają prawej strony bez potrzeby
         if (node.Operator == BinaryOperator.And)
         {
             object? leftBool = node.Left.Accept(this);
@@ -425,7 +426,6 @@ public sealed class Interpreter : IAstVisitor<object?>
     {
         var args = EvaluateArguments(node.Arguments);
 
-        // Wywołanie wolnej funkcji / procedury użytkownika (np. np(100), kwadrat(50))
         if (node.Target is null)
         {
             if (!_procedures.TryGetValue(node.Name, out ICallable? callable))
@@ -566,6 +566,7 @@ public sealed class Interpreter : IAstVisitor<object?>
         bool => "logiczna",
         Turtle => "żółw",
         Position => "pozycja",
+        Color => "kolor",
         _ => value.GetType().Name,
     };
 
