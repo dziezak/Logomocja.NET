@@ -7,11 +7,13 @@ public sealed class TestRenderer : IRenderer
 {
     public record LineCall(Position A, Position B, Color Color, float Thickness);
     public record TurtleCall(Position Pos, float Heading, Color Color);
+    public record DiscCall(Position Center, float Radius, Color Fill);
 
     public List<string> Order { get; } = new(); 
     public List<LineCall> Lines { get; } = new();
     public List<IReadOnlyList<Position>> Polygons { get; } = new();
     public List<TurtleCall> Turtles { get; } = new();
+    public List<DiscCall> Discs { get; } = new();
 
     public void DrawLine(Position a, Position b, Color c, float thickness)
     {
@@ -25,6 +27,12 @@ public sealed class TestRenderer : IRenderer
     {
         Order.Add("Fill");
         Polygons.Add(pts);
+    }
+
+    public void FillCircle(Position center, float radius, Color fill)
+    {
+        Order.Add("Disc");
+        Discs.Add(new DiscCall(center, radius, fill));
     }
 
     public void DrawTurtle(Position pos, float heading, Color c)
