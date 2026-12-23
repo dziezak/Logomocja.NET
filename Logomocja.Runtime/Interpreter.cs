@@ -1,12 +1,16 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Logomocja.Core;
 using Logomocja.Language.Ast;
 using Logomocja.Language.Lexing;
+using Logomocja.Language.Semantics;
 
 namespace Logomocja.Runtime;
 
 public sealed class Interpreter : IAstVisitor<object?>
 {
+    public const int MaxTextLength = 10_000_000;
+
     public World World { get; }
     public TextWriter Output { get; }
     public int MaxCallDepth { get; }
@@ -51,14 +55,6 @@ public sealed class Interpreter : IAstVisitor<object?>
     {
         foreach (var proc in node.Procedures)
         {
-            if (_procedures.ContainsKey(proc.Name))
-            {
-                throw new RuntimeError(
-                    RuntimeErrorKind.Runtime,
-                    $"Procedura '{proc.Name}' jest już zdefiniowana lub ma nazwę funkcji wbudowanej.",
-                    proc.Position);
-            }
-
             _procedures[proc.Name] = new UserProcedure(proc);
         }
 
@@ -69,6 +65,7 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitBlock(Block node)
     {
+        EnsureStack(node.Position);
         foreach (var stmt in node.Statements)
         {
             stmt.Accept(this);
@@ -174,6 +171,14 @@ public sealed class Interpreter : IAstVisitor<object?>
             return null;
         }
 
+        if (targetObj is null)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                "Blok 'Run()' wywołany na wartości 'brak'.",
+                node.Position);
+        }
+
         if (targetObj is not Turtle turtle)
         {
             throw TypeError(
@@ -227,8 +232,16 @@ public sealed class Interpreter : IAstVisitor<object?>
                 node.Count.Position);
         }
 
-        int count = (int)countDecimal;
-        for (int i = 0; i < count; i++)
+        if (countDecimal > long.MaxValue)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Liczba powtórzeń jest zbyt duża: {FormatValue(countDecimal)}.",
+                node.Count.Position);
+        }
+
+        long count = (long)countDecimal;
+        for (long i = 0; i < count; i++)
         {
             try
             {
@@ -249,22 +262,23 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitTryStatement(TryStatement node)
     {
+        object? error;
         try
         {
             node.Body.Accept(this);
+            return null;
         }
         catch (UserThrowException ex)
         {
-            _env.Set(node.ErrorName, ex.Value);
-            node.Handler.Accept(this);
+            error = ex.Value;
         }
         catch (RuntimeError ex)
         {
-            _env.Set(node.ErrorName, ex.Message);
-            node.Handler.Accept(this);
+            error = ex.Message;
         }
 
-        return null;
+        _env.Set(node.ErrorName, error);
+        return node.Handler.Accept(this);
     }
 
     public object? VisitThrowStatement(ThrowStatement node)
@@ -307,6 +321,7 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitInterpolatedString(InterpolatedString node)
     {
+        EnsureStack(node.Position);
         var sb = new System.Text.StringBuilder();
         foreach (var part in node.Parts)
         {
@@ -317,7 +332,9 @@ public sealed class Interpreter : IAstVisitor<object?>
                     break;
                 case ExpressionPart exprPart:
                     object? value = exprPart.Expression.Accept(this);
-                    sb.Append(FormatValue(value));
+                    string formatted = FormatValue(value);
+                    EnsureTextLength((long)sb.Length + formatted.Length, exprPart.Expression.Position);
+                    sb.Append(formatted);
                     break;
             }
         }
@@ -327,6 +344,7 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitUnaryExpression(UnaryExpression node)
     {
+        EnsureStack(node.Position);
         object? operand = node.Operand.Accept(this);
 
         return node.Operator switch
@@ -345,6 +363,7 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitBinaryExpression(BinaryExpression node)
     {
+        EnsureStack(node.Position);
         if (node.Operator == BinaryOperator.And)
         {
             object? leftBool = node.Left.Accept(this);
@@ -380,11 +399,22 @@ public sealed class Interpreter : IAstVisitor<object?>
         object? left = node.Left.Accept(this);
         object? right = node.Right.Accept(this);
 
-        return (node.Operator, left, right) switch
+        try
+        {
+            return Compute(node, left, right);
+        }
+        catch (OverflowException)
+        {
+            throw Overflow(node.Position);
+        }
+    }
+
+    private static object Compute(BinaryExpression node, object? left, object? right) =>
+        (node.Operator, left, right) switch
         {
             // Arytmetyka + konkatenacja tekstów
             (BinaryOperator.Add, decimal l, decimal r) => l + r,
-            (BinaryOperator.Add, string l, string r) => l + r,
+            (BinaryOperator.Add, string l, string r) => Concat(l, r, node.Position),
             (BinaryOperator.Subtract, decimal l, decimal r) => l - r,
             (BinaryOperator.Multiply, decimal l, decimal r) => l * r,
             (BinaryOperator.Divide, decimal l, decimal r) => r == 0
@@ -412,18 +442,22 @@ public sealed class Interpreter : IAstVisitor<object?>
             (BinaryOperator.Equal, decimal l, decimal r) => l == r,
             (BinaryOperator.Equal, string l, string r) => l == r,
             (BinaryOperator.Equal, bool l, bool r) => l == r,
+            (BinaryOperator.Equal, Position l, Position r) => SamePosition(l, r),
+            (BinaryOperator.Equal, Color l, Color r) => l == r,
             (BinaryOperator.NotEqual, decimal l, decimal r) => l != r,
             (BinaryOperator.NotEqual, string l, string r) => l != r,
             (BinaryOperator.NotEqual, bool l, bool r) => l != r,
+            (BinaryOperator.NotEqual, Position l, Position r) => !SamePosition(l, r),
+            (BinaryOperator.NotEqual, Color l, Color r) => l != r,
 
             _ => throw TypeError(
-                $"Niepoprawne typy operandów dla operatora {node.Operator}: {TypeName(left)} i {TypeName(right)}.",
+                $"Niepoprawne typy operandów dla operatora '{node.Operator.Symbol()}': {TypeName(left)} i {TypeName(right)}.",
                 node.Position),
         };
-    }
 
     public object? VisitCallExpression(CallExpression node)
     {
+        EnsureStack(node.Position);
         var args = EvaluateArguments(node.Arguments);
 
         if (node.Target is null)
@@ -432,18 +466,11 @@ public sealed class Interpreter : IAstVisitor<object?>
             {
                 throw new RuntimeError(
                     RuntimeErrorKind.Runtime,
-                    $"Nieznana procedura lub funkcja '{node.Name}'.",
+                    $"Nieznana procedura '{node.Name}'.",
                     node.Position);
             }
 
-            if (callable.Arity != args.Count)
-            {
-                throw new RuntimeError(
-                    RuntimeErrorKind.Runtime,
-                    $"Funkcja '{node.Name}' oczekuje {callable.Arity} argumentów, otrzymano {args.Count}.",
-                    node.Position);
-            }
-
+            CheckArity($"Procedura '{node.Name}'", callable, args.Count, node.Position);
             return callable.Call(this, args, node.Position);
         }
 
@@ -453,6 +480,7 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitNullableCallExpression(NullableCallExpression node)
     {
+        EnsureStack(node.Position);
         object? targetObj = node.Target.Accept(this);
         if (targetObj is null)
         {
@@ -465,10 +493,19 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitMemberAccessExpression(MemberAccessExpression node)
     {
+        EnsureStack(node.Position);
         object? targetObj = node.Target.Accept(this);
         if (targetObj is null && node.IsNullConditional)
         {
             return null;
+        }
+
+        if (targetObj is null)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Właściwość '{node.Name}' odczytana z wartości 'brak'. Czy chodziło o '?.'?",
+                node.Position);
         }
 
         if (targetObj is Turtle turtle)
@@ -476,8 +513,9 @@ public sealed class Interpreter : IAstVisitor<object?>
             return node.Name switch
             {
                 "pos" => turtle.Pos,
-                "heading" => (decimal)turtle.Heading,
+                "heading" => ToNumber(turtle.Heading, node.Position),
                 "name" => turtle.Name,
+                "color" => turtle.PenColor,
                 _ => throw new RuntimeError(
                     RuntimeErrorKind.Runtime,
                     $"Żółw nie ma właściwości '{node.Name}'.",
@@ -505,6 +543,14 @@ public sealed class Interpreter : IAstVisitor<object?>
         IReadOnlyList<object?> args,
         SourcePosition position)
     {
+        if (targetObj is null)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Metoda '{name}' wywołana na wartości 'brak'. Czy chodziło o '?.'?",
+                position);
+        }
+
         if (targetObj is not Turtle turtle)
         {
             throw TypeError(
@@ -520,13 +566,7 @@ public sealed class Interpreter : IAstVisitor<object?>
                 position);
         }
 
-        if (callable.Arity != args.Count)
-        {
-            throw new RuntimeError(
-                RuntimeErrorKind.Runtime,
-                $"Metoda '{name}' oczekuje {callable.Arity} argumentów, otrzymano {args.Count}.",
-                position);
-        }
+        CheckArity($"Metoda '{name}'", callable, args.Count, position);
 
         _activeTurtles.Push(turtle);
         try
@@ -536,6 +576,61 @@ public sealed class Interpreter : IAstVisitor<object?>
         finally
         {
             _activeTurtles.Pop();
+        }
+    }
+
+    private static void CheckArity(string subject, ICallable callable, int actual, SourcePosition position)
+    {
+        if (!callable.Arities.Contains(actual))
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                ArityMessage.Mismatch(subject, callable.Arities, actual),
+                position);
+        }
+    }
+
+    // StackOverflowException nie da się złapać, więc check zapasu, zanim się skończy.
+    private static void EnsureStack(SourcePosition position)
+    {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                "Program jest zbyt złożony (brak miejsca na stosie).",
+                position);
+        }
+    }
+
+    private static string Concat(string left, string right, SourcePosition position)
+    {
+        EnsureTextLength((long)left.Length + right.Length, position);
+        return left + right;
+    }
+
+    private static void EnsureTextLength(long length, SourcePosition position)
+    {
+        if (length > MaxTextLength)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Przekroczono maksymalną długość tekstu ({MaxTextLength} znaków).",
+                position);
+        }
+    }
+
+    private static RuntimeError Overflow(SourcePosition position) =>
+        new(RuntimeErrorKind.Runtime, "Przepełnienie arytmetyczne (wynik poza zakresem liczby).", position);
+
+    public static decimal ToNumber(float value, SourcePosition position)
+    {
+        try
+        {
+            return (decimal)value;
+        }
+        catch (OverflowException)
+        {
+            throw Overflow(position);
         }
     }
 
@@ -549,14 +644,40 @@ public sealed class Interpreter : IAstVisitor<object?>
             ? s
             : throw TypeError($"'{context}' oczekuje tekstu, otrzymano {TypeName(value)}.", pos);
 
+    public static Position ExpectPosition(object? value, string context, SourcePosition pos) =>
+        value is Position p
+            ? p
+            : throw TypeError($"'{context}' oczekuje pozycji, otrzymano {TypeName(value)}.", pos);
+
+    public static Color ExpectColor(object? value, string context, SourcePosition pos) =>
+        value is Color c
+            ? c
+            : throw TypeError($"'{context}' oczekuje koloru, otrzymano {TypeName(value)}.", pos);
+
     public static string FormatValue(object? value) => value switch
     {
         null => "brak",
         bool b => b ? "prawda" : "fałsz",
         decimal d => d.ToString(CultureInfo.InvariantCulture),
         string s => s,
+        Position p => $"({FormatCoordinate(p.X)}, {FormatCoordinate(p.Y)})",
+        Color c => $"({c.R}, {c.G}, {c.B})",
+        Turtle t => $"żółw '{t.Name}'",
         _ => value.ToString() ?? "brak",
     };
+
+    private static bool SamePosition(Position left, Position right) =>
+        SameCoordinate(left.X, right.X) && SameCoordinate(left.Y, right.Y);
+
+    private static bool SameCoordinate(float left, float right) =>
+        left == right || (FitsNumber(left) && FitsNumber(right) && (decimal)left == (decimal)right);
+
+    private static string FormatCoordinate(float value) =>
+        FitsNumber(value)
+            ? ((decimal)value).ToString(CultureInfo.InvariantCulture)
+            : value.ToString(CultureInfo.InvariantCulture);
+
+    private static bool FitsNumber(float value) => MathF.Abs(value) < (float)decimal.MaxValue;
 
     public static string TypeName(object? value) => value switch
     {
@@ -576,7 +697,7 @@ public sealed class Interpreter : IAstVisitor<object?>
     private sealed class UserProcedure(ProcedureDefinition definition) : ICallable
     {
         public string Name => definition.Name;
-        public int Arity => definition.Parameters.Count;
+        public IReadOnlyList<int> Arities { get; } = [definition.Parameters.Count];
 
         public object? Call(Interpreter interpreter, IReadOnlyList<object?> arguments, SourcePosition callPosition)
             => interpreter.InvokeUserProcedure(definition, arguments, callPosition);

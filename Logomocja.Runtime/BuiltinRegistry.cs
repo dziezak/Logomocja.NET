@@ -123,28 +123,48 @@ public static class BuiltinRegistry
         }),
 
         //Odczyt stanu żółwia
-        new BuiltinFunction("poz_x", 0, (interpreter, _, _) =>
-            (decimal)interpreter.ActiveTurtle.Pos.X),
+        new BuiltinFunction("poz_x", 0, (interpreter, _, pos) =>
+            Interpreter.ToNumber(interpreter.ActiveTurtle.Pos.X, pos)),
 
-        new BuiltinFunction("poz_y", 0, (interpreter, _, _) =>
-            (decimal)interpreter.ActiveTurtle.Pos.Y),
+        new BuiltinFunction("poz_y", 0, (interpreter, _, pos) =>
+            Interpreter.ToNumber(interpreter.ActiveTurtle.Pos.Y, pos)),
 
-        new BuiltinFunction("kierunek", 0, (interpreter, _, _) =>
-            (decimal)interpreter.ActiveTurtle.Heading),
+        new BuiltinFunction("kierunek", 0, (interpreter, _, pos) =>
+            Interpreter.ToNumber(interpreter.ActiveTurtle.Heading, pos)),
 
-        //Operacje globalne
-        new BuiltinFunction("nowy_żółw", 1, (interpreter, args, pos) =>
+        new BuiltinFunction("nazwa", 0, (interpreter, _, _) => interpreter.ActiveTurtle.Name),
+
+        new BuiltinFunction("pozycja", 0, (interpreter, _, _) => interpreter.ActiveTurtle.Pos),
+
+        new BuiltinFunction("kolor", 0, (interpreter, _, _) => interpreter.ActiveTurtle.PenColor),
+
+        new BuiltinFunction("pos", 2, (_, args, pos) => new Position(
+            (float)Interpreter.ExpectNumber(args[0], "pos", pos),
+            (float)Interpreter.ExpectNumber(args[1], "pos", pos))),
+
+        new BuiltinFunction("Kolor", 3, (_, args, pos) => ReadColor(args, "Kolor", pos)),
+
+        new BuiltinFunction("żółw", [1, 4], (interpreter, args, pos) =>
         {
-            string name = Interpreter.ExpectString(args[0], "nowy_żółw", pos);
+            string name = Interpreter.ExpectString(args[0], "żółw", pos);
             try
             {
-                return interpreter.World.CreateTurtle(name);
+                return args.Count == 1
+                    ? interpreter.World.CreateTurtle(name)
+                    : interpreter.World.CreateTurtle(
+                        name,
+                        Interpreter.ExpectPosition(args[1], "żółw", pos),
+                        (float)Interpreter.ExpectNumber(args[2], "żółw", pos),
+                        Interpreter.ExpectColor(args[3], "żółw", pos));
             }
             catch (DuplicateTurtleException ex)
             {
                 throw new RuntimeError(RuntimeErrorKind.Runtime, ex.Message, pos);
             }
         }),
+
+        new BuiltinFunction("GetŻółw", 1, (interpreter, args, pos) =>
+            interpreter.World.FindTurtle(Interpreter.ExpectString(args[0], "GetŻółw", pos))),
 
         new BuiltinFunction("usuń_żółwia", 1, (interpreter, args, pos) =>
         {
