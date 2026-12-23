@@ -38,6 +38,12 @@ public sealed class SvgRenderer : IRenderer
         _body.AppendLine($"  <polygon points=\"{points}\" fill=\"{ToHex(fill)}\" />");
     }
 
+    public void FillCircle(Position center, float radius, Color fill)
+    {
+        _body.AppendLine(
+            $"  <circle cx=\"{Fmt(center.X)}\" cy=\"{Fmt(-center.Y)}\" r=\"{Fmt(radius)}\" fill=\"{ToHex(fill)}\" />");
+    }
+
     public void DrawTurtle(Position pos, float heading, Color c)
     {
         double rad = heading * Math.PI / 180.0;

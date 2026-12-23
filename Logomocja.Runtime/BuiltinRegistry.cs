@@ -95,17 +95,16 @@ public static class BuiltinRegistry
         //Okrąg i wypełnienie
         new BuiltinFunction("okrąg", 1, (interpreter, args, pos) =>
         {
-            decimal radius = Interpreter.ExpectNumber(args[0], "okrąg", pos);
-            if (radius <= 0)
-            {
-                throw new RuntimeError(
-                    RuntimeErrorKind.Runtime,
-                    $"Promień okręgu musi być większy od 0, otrzymano {Interpreter.FormatValue(radius)}.",
-                    pos);
-            }
-
-            Drawable? drawn = interpreter.ActiveTurtle.Circle((float)radius);
+            float radius = ReadRadius(args[0], "okrąg", "okręgu", pos);
+            Drawable? drawn = interpreter.ActiveTurtle.Circle(radius);
             if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+            return null;
+        }),
+
+        new BuiltinFunction("koło", 1, (interpreter, args, pos) =>
+        {
+            float radius = ReadRadius(args[0], "koło", "koła", pos);
+            interpreter.World.Canvas.Add(interpreter.ActiveTurtle.FillCircle(radius));
             return null;
         }),
 
@@ -234,6 +233,20 @@ public static class BuiltinRegistry
         float deg = (float)Interpreter.ExpectNumber(args[0], "lewo", pos);
         interpreter.ActiveTurtle.Left(deg);
         return null;
+    }
+
+    private static float ReadRadius(object? value, string context, string genitive, SourcePosition pos)
+    {
+        decimal radius = Interpreter.ExpectNumber(value, context, pos);
+        if (radius <= 0)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Promień {genitive} musi być większy od 0, otrzymano {Interpreter.FormatValue(radius)}.",
+                pos);
+        }
+
+        return (float)radius;
     }
 
     private static Color ReadColor(IReadOnlyList<object?> args, string context, SourcePosition pos)

@@ -67,6 +67,20 @@ public sealed class AvaloniaCanvasRenderer : IRenderer
         _canvas.Children.Add(polygon);
     }
 
+    public void FillCircle(Position center, float radius, CoreColor fill)
+    {
+        var p = ToPoint(center);
+        var ellipse = new Ellipse
+        {
+            Width = radius * 2,
+            Height = radius * 2,
+            Fill = new SolidColorBrush(ToMediaColor(fill)),
+        };
+        AvaloniaCanvas.SetLeft(ellipse, p.X - radius);
+        AvaloniaCanvas.SetTop(ellipse, p.Y - radius);
+        _canvas.Children.Add(ellipse);
+    }
+
     public void DrawTurtle(Position pos, float heading, CoreColor c)
     {
         double rad = heading * Math.PI / 180.0;

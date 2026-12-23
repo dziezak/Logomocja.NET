@@ -17,6 +17,9 @@ public sealed class TextDumpRenderer(TextWriter output) : IRenderer
         output.WriteLine($"POLYGON [{coords}] fill=({fill.R},{fill.G},{fill.B})");
     }
 
+    public void FillCircle(Position center, float radius, Color fill) =>
+        output.WriteLine($"DISC ({F(center.X)}, {F(center.Y)}) r={F(radius)} fill=({fill.R},{fill.G},{fill.B})");
+
     public void DrawTurtle(Position pos, float heading, Color c) =>
         output.WriteLine($"TURTLE ({F(pos.X)}, {F(pos.Y)}) heading={F(heading)} color=({c.R},{c.G},{c.B})");
 
