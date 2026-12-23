@@ -31,11 +31,14 @@ public sealed class Parser
 
     private readonly ITokenSource _tokens;
     private Token _current;
+    private readonly ParserOptions _options;
     private int _loopDepth;
+    private int _nesting;
 
-    public Parser(ITokenSource tokens)
+    public Parser(ITokenSource tokens, ParserOptions? options = null)
     {
         _tokens = tokens;
+        _options = options ?? ParserOptions.Default;
         _current = _tokens.NextToken();
     }
 
@@ -65,13 +68,28 @@ public sealed class Parser
     {
         if (!Check(type))
         {
-            throw new ParserException(
-                $"Oczekiwano {description}, a znaleziono {_current.Type}.",
-                _current.Position
-            );
+            throw Expected(description);
         }
         return Advance();
     }
+
+    private ParserException Expected(string what) =>
+        new($"Oczekiwano {what}, a znaleziono {TokenDescriptions.Describe(_current)}.", _current.Position);
+
+    private void EnterNesting()
+    {
+        if (_nesting >= _options.MaxNesting)
+        {
+            throw new ParserException(
+                $"Przekroczono maksymalne zagnieżdżenie ({_options.MaxNesting}).",
+                _current.Position
+            );
+        }
+
+        _nesting++;
+    }
+
+    private void LeaveNesting() => _nesting--;
 
 // FUNKCJE PROGRAMU:
     
@@ -88,12 +106,14 @@ public sealed class Parser
 
         Expect(TokenType.Start, "'start'");
         Block main = TryParseBlock()
-                     ?? throw new ParserException("Oczekiwano '{' po 'start'.", _current.Position);
+                     ?? throw Expected("'{' po 'start'");
         Expect(TokenType.Eof, "końca pliku");
 
         return new ProgramNode(procedures, main, start);
     }
 
+    // podstawowy = liczba | tekst | tekst_interpolowany | "prawda" | "fałsz" | "brak"
+    //            | CallOrVar | "(" , wyrażenie , ")" ;
     private Expression? TryParsePrimary()
     {
         Token token = _current;
@@ -121,10 +141,7 @@ public sealed class Parser
             case TokenType.LParen:
                 Advance();
                 Expression inner = TryParseExpression()
-                                   ?? throw new ParserException(
-                                       $"Oczekiwano wyrażenia po '(', a znaleziono {_current.Type}.",
-                                       _current.Position
-                                   );
+                                   ?? throw Expected("wyrażenia po '('");
                 Expect(TokenType.RParen, "')'");
                 return inner;
 
@@ -136,6 +153,7 @@ public sealed class Parser
         }
     }
 
+    // tekst_interpolowany = '$"' , { fragment_tekstu | "{" , wyrażenie , "}" } , '"' ;
     private Expression? TryParseInterpolated()
     {
         if (!Check(TokenType.InterpolatedStringStart))
@@ -157,19 +175,13 @@ public sealed class Parser
             {
                 Advance();
                 Expression expr = TryParseExpression()
-                                  ?? throw new ParserException(
-                                      $"Oczekiwano wyrażenia wewnątrz '{{ ... }}', a znaleziono {_current.Type}.",
-                                      _current.Position
-                                  );
+                                  ?? throw Expected("wyrażenia wewnątrz '{ ... }'");
                 Expect(TokenType.RBrace, "'}'");
                 parts.Add(new ExpressionPart(expr));
             }
             else
             {
-                throw new ParserException(
-                    $"Nieoczekiwany token {_current.Type} wewnątrz tekstu interpolowanego.",
-                    _current.Position
-                );
+                throw Expected("tekstu, '{' lub zamykającego '\"'");
             }
         }
 
@@ -191,10 +203,7 @@ public sealed class Parser
         {
             args.Add(
                 TryParseExpression()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po ',', a znaleziono {_current.Type}.",
-                    _current.Position
-                )
+                ?? throw Expected("wyrażenia po ','")
             );
         }
 
@@ -218,16 +227,21 @@ public sealed class Parser
     public Expression ParseSingleExpression()
     {
         Expression expr = TryParseExpression()
-                          ?? throw new ParserException(
-                              $"Oczekiwano wyrażenia, a znaleziono {_current.Type}.",
-                              _current.Position
-                          );
+                          ?? throw Expected("wyrażenia");
         Expect(TokenType.Eof, "końca wejścia");
         return expr;
     }
 
-    public Expression? TryParseExpression() => TryParseOr();
+    // wyrażenie = alternatywa ;
+    public Expression? TryParseExpression()
+    {
+        EnterNesting();
+        Expression? expression = TryParseOr();
+        LeaveNesting();
+        return expression;
+    }
 
+    // alternatywa = koniunkcja , { "lub" , koniunkcja } ;
     private Expression? TryParseOr()
     {
         Expression? left = TryParseAnd();
@@ -240,16 +254,14 @@ public sealed class Parser
         {
             Token op = Advance();
             Expression right = TryParseAnd()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po 'lub', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("wyrażenia po 'lub'");
             left = new BinaryExpression(left, BinaryOperator.Or, right, op.Position);
         }
 
         return left;
     }
 
+    // koniunkcja = negacja , { "oraz" , negacja } ;
     private Expression? TryParseAnd()
     {
         Expression? left = TryParseNot();
@@ -262,10 +274,7 @@ public sealed class Parser
         {
             Token op = Advance();
             Expression right = TryParseNot()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po 'oraz', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("wyrażenia po 'oraz'");
             left = new BinaryExpression(left, BinaryOperator.And, right, op.Position);
         }
 
@@ -279,16 +288,14 @@ public sealed class Parser
         {
             Token op = Advance();
             Expression operand = TryParseComparison()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po 'nie', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("wyrażenia po 'nie'");
             return new UnaryExpression(UnaryOperator.Not, operand, op.Position);
         }
 
         return TryParseComparison();
     }
 
+    // porównanie = suma , [ operator_porównania , suma ] ;
     private Expression? TryParseComparison()
     {
         Expression? left = TryParseSum();
@@ -301,16 +308,14 @@ public sealed class Parser
         {
             Token token = Advance();
             Expression right = TryParseSum()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po operatorze porównania, a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("wyrażenia po operatorze porównania");
             return new BinaryExpression(left, op, right, token.Position);
         }
 
         return left;
     }
 
+    // suma = iloczyn , { ( "+" | "-" ) , iloczyn } ;
     private Expression? TryParseSum()
     {
         Expression? left = TryParseProduct();
@@ -323,16 +328,14 @@ public sealed class Parser
         {
             Token token = Advance();
             Expression right = TryParseProduct()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po operatorze '{token.Type}', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected($"wyrażenia po operatorze {TokenDescriptions.Describe(token)}");
             left = new BinaryExpression(left, op, right, token.Position);
         }
 
         return left;
     }
 
+    // iloczyn = jednoargumentowy , { ( "*" | "/" | "%" ) , jednoargumentowy } ;
     private Expression? TryParseProduct()
     {
         Expression? left = TryParseUnary();
@@ -345,10 +348,7 @@ public sealed class Parser
         {
             Token token = Advance();
             Expression right = TryParseUnary()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po operatorze '{token.Type}', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected($"wyrażenia po operatorze {TokenDescriptions.Describe(token)}");
             left = new BinaryExpression(left, op, right, token.Position);
         }
 
@@ -362,10 +362,7 @@ public sealed class Parser
         {
             Token op = Advance();
             Expression operand = TryParseDefault()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po '-', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("wyrażenia po '-'");
             return new UnaryExpression(UnaryOperator.Negate, operand, op.Position);
         }
 
@@ -385,33 +382,28 @@ public sealed class Parser
         {
             Token op = Advance();
             Expression right = TryParseOptionalNegatedFactor()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po '??', a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("wyrażenia po '??'");
             left = new BinaryExpression(left, BinaryOperator.NullCoalescing, right, op.Position);
         }
 
         return left;
     }
 
+    // [ "-" ] , czynnik
     private Expression? TryParseOptionalNegatedFactor()
     {
         if (Check(TokenType.Minus))
         {
             Token minus = Advance();
             Expression operand = TryParseFactor()
-                ?? throw new ParserException(
-                    $"Oczekiwano wyrażenia po '-', a znaleziono {_current.Type}.",
-                _current.Position
-            );
+                ?? throw Expected("wyrażenia po '-'");
         return new UnaryExpression(UnaryOperator.Negate, operand, minus.Position);
         }
 
         return TryParseFactor();
     }
         
-    // CallOrVar = identyfikator , [ "(" , argumenty , ")" ] ;
+    // CallOrVar = identyfikator , [ "(" , [ argumenty ] , ")" ] ;
     private Expression? TryParseCallOrVar(Expression? target = null, bool nullConditional = false)
     {
         if (!Check(TokenType.Identifier))
@@ -434,8 +426,8 @@ public sealed class Parser
             : new MemberAccessExpression(target, (string)name.Value!, nullConditional, name.Position);
     }
 
-    // czynnik = podstawowy, { ("." | "?."), {czesc_metody} ; 
-    // czesc_metody = ( ".", | "?." ) , CallOrVar ;
+    // czynnik = podstawowy , { część_metody } ;
+    // część_metody = ( "." | "?." ) , CallOrVar ;
     private Expression? TryParseFactor()
     {
 
@@ -449,15 +441,13 @@ public sealed class Parser
         {
             bool nullConditional = Advance().Type == TokenType.NullConditionalDot;
             target = TryParseCallOrVar(target, nullConditional)
-                     ?? throw new ParserException(
-                         $"Oczekiwano nazwy metody lub właściwości, a znaleziono {_current.Type}.",
-                         _current.Position
-                     );
+                     ?? throw Expected("nazwy metody lub właściwości");
         }
 
         return target;
     }
 
+    // blok = "{" , { instrukcja } , "}" ;
     public Block? TryParseBlock() 
     {
         if (!Check(TokenType.LBrace))
@@ -465,23 +455,23 @@ public sealed class Parser
             return null;
         }
 
+        EnterNesting();
         Token open = Advance();
         var statements = new List<Statement>();
 
         while (!Check(TokenType.RBrace) && !Check(TokenType.Eof))
         {
             Statement statement = TryParseStatement()
-                                  ?? throw new ParserException(
-                                      $"Oczekiwano instrukcji, a znaleziono {_current.Type}.",
-                                      _current.Position
-                                  );
+                                  ?? throw Expected("instrukcji");
             statements.Add(statement);
         }
 
         Expect(TokenType.RBrace, "'}'");
+        LeaveNesting();
         return new Block(statements, open.Position);
     }
     
+    // "(" , [ identyfikator , { "," , identyfikator } ] , ")"
     private IReadOnlyList<string>? TryParseParameters()
     {
         if (!Match(TokenType.LParen))
@@ -501,6 +491,7 @@ public sealed class Parser
         return parameters;
     }
 
+    // definicja_procedury = "oto" , identyfikator , "(" , lista_parametrów , ")" , blok ;
     private ProcedureDefinition? TryParseProcedure()
     {
         if (!Check(TokenType.Oto))
@@ -511,16 +502,15 @@ public sealed class Parser
         Token oto = Advance();
         Token name = Expect(TokenType.Identifier, "nazwy procedury");
         IReadOnlyList<string> parameters = TryParseParameters()
-            ?? throw new ParserException(
-                $"Oczekiwano '(' po nazwie procedury '{name.Value}', a znaleziono {_current.Type}.",
-                _current.Position
-            );
+            ?? throw Expected($"'(' po nazwie procedury '{name.Value}'");
         Block body = TryParseBlock()
-                     ?? throw new ParserException("Oczekiwano '{' w definicji procedury.", _current.Position);
+                     ?? throw Expected("'{' w definicji procedury");
         
         return new ProcedureDefinition((string)name.Value!, parameters, body, oto.Position);
     }
     
+    // instrukcja = instrukcja_id | instrukcja_warunkowa | pętla_powtórz | instrukcja_próby
+    //            | instrukcja_rzutu | powrót | przerwanie | kontynuacja ;
     private Statement? TryParseStatement()
     {
         return TryParseIdentifierStatement()
@@ -533,6 +523,7 @@ public sealed class Parser
             ?? TryParseContinue();
     }
 
+    // instrukcja_warunkowa = "jeżeli" , "(" , wyrażenie , ")" , blok , [ "inaczej" , ( blok | instrukcja_warunkowa ) ] ;
     private IfStatement? TryParseIf()
     {
         if (!Check(TokenType.Jeżeli))
@@ -543,25 +534,28 @@ public sealed class Parser
         Token start = Advance();
         Expect(TokenType.LParen, "'('");
         Expression condition = TryParseExpression()
-                               ?? throw new ParserException("Oczekiwano warunku w 'jeżeli'.", _current.Position);
+                               ?? throw Expected("warunku w 'jeżeli'");
         Expect(TokenType.RParen, "')'");
         Block then = TryParseBlock()
-                     ?? throw new ParserException("Oczekiwano '{' po warunku 'jeżeli'.", _current.Position);
+                     ?? throw Expected("'{' po warunku 'jeżeli'");
 
         Block? otherwise = null;
         if (Match(TokenType.Inaczej))
         {
             Token pos = _current;
+            EnterNesting();
             IfStatement? nested = TryParseIf();
+            LeaveNesting();
             otherwise = nested is not null
                 ? new Block([nested], pos.Position)
                 : TryParseBlock()
-                  ?? throw new ParserException("Oczekiwano '{' lub 'jeżeli' po 'inaczej'.", _current.Position);
+                  ?? throw Expected("'{' lub 'jeżeli' po 'inaczej'");
         }
 
         return new IfStatement(condition, then, otherwise, start.Position);
     }
 
+    // pętla_powtórz = "powtórz" , "(" , wyrażenie , ")" , blok ;
     private RepeatStatement? TryParseRepeat()
     {
         if (!Check(TokenType.Powtórz))
@@ -572,17 +566,18 @@ public sealed class Parser
         Token start = Advance();
         Expect(TokenType.LParen, "'('");
         Expression count = TryParseExpression()
-                           ?? throw new ParserException("Oczekiwano wyrażenia w 'powtórz'.", _current.Position);
+                           ?? throw Expected("wyrażenia w 'powtórz'");
         Expect(TokenType.RParen, "')'");
 
         _loopDepth++;
         Block body = TryParseBlock()
-                     ?? throw new ParserException("Oczekiwano '{' po 'powtórz'.", _current.Position);
+                     ?? throw Expected("'{' po 'powtórz'");
         _loopDepth--;
 
         return new RepeatStatement(count, body, start.Position);
     }
 
+    // instrukcja_próby = "spróbuj" , blok , "złap" , "(" , identyfikator , ")" , blok ;
     private TryStatement? TryParseTry()
     {
         if (!Check(TokenType.Spróbuj))
@@ -592,17 +587,18 @@ public sealed class Parser
 
         Token start = Advance();
         Block body = TryParseBlock()
-                     ?? throw new ParserException("Oczekiwano '{' po 'spróbuj'.", _current.Position);
+                     ?? throw Expected("'{' po 'spróbuj'");
         Expect(TokenType.Złap, "'złap'");
         Expect(TokenType.LParen, "'('");
         Token error = Expect(TokenType.Identifier, "nazwy zmiennej błędu");
         Expect(TokenType.RParen, "')'");
         Block handler = TryParseBlock()
-                        ?? throw new ParserException("Oczekiwano '{' po 'złap'.", _current.Position);
+                        ?? throw Expected("'{' po 'złap'");
 
         return new TryStatement(body, (string)error.Value!, handler, start.Position);
     }
 
+    // instrukcja_rzutu = "rzuć" , wyrażenie ;
     private ThrowStatement? TryParseThrow()
     {
         if (!Check(TokenType.Rzuć))
@@ -612,10 +608,11 @@ public sealed class Parser
 
         Token start = Advance();
         Expression value = TryParseExpression()
-                           ?? throw new ParserException("Oczekiwano wyrażenia po 'rzuć'.", _current.Position);
+                           ?? throw Expected("wyrażenia po 'rzuć'");
         return new ThrowStatement(value, start.Position);
     }
 
+    // powrót = "wynik" , wyrażenie ;
     private ReturnStatement? TryParseReturn()
     {
         if (!Check(TokenType.Wynik))
@@ -625,10 +622,11 @@ public sealed class Parser
 
         Token start = Advance();
         Expression value = TryParseExpression()
-                           ?? throw new ParserException("Oczekiwano wyrażenia po 'wynik'.", _current.Position);
+                           ?? throw Expected("wyrażenia po 'wynik'");
         return new ReturnStatement(value, start.Position);
     }
 
+    // przerwanie = "przerwij" ;
     private Statement? TryParseBreak()
     {
         if (!Check(TokenType.Przerwij))
@@ -645,6 +643,7 @@ public sealed class Parser
         return new BreakStatement(start.Position);
     }
 
+    // kontynuacja = "kontynuuj" ;
     private Statement? TryParseContinue()
     {
         if (!Check(TokenType.Kontynuuj))
@@ -661,6 +660,10 @@ public sealed class Parser
         return new ContinueStatement(start.Position);
     }
 
+    // instrukcja_id = identyfikator , "<-" , wyrażenie
+    //               | CallOrVar , { ( "." | "?." ) , CallOrVar } , [ ( "." | "?." ) , "Run" , "(" , ")" , blok ]
+    //               | CallOrVar , { ( "." | "?." ) , CallOrVar } , "." , identyfikator , "<-" , wyrażenie ;
+    // W drugiej alternatywie bez Run ostatni element musi być wywołaniem (sam odczyt nie jest instrukcją).
     private Statement? TryParseIdentifierStatement()
     {
         if (!Check(TokenType.Identifier))
@@ -675,7 +678,7 @@ public sealed class Parser
         if (Match(TokenType.Assign))
         {
             Expression value = TryParseExpression()
-                               ?? throw new ParserException("Oczekiwano wyrażenia po '<-'.", _current.Position);
+                               ?? throw Expected("wyrażenia po '<-'");
             return new AssignmentStatement(name, value, id.Position);
         }
 
@@ -691,10 +694,7 @@ public sealed class Parser
         }
         else
         {
-            throw new ParserException(
-                $"Oczekiwano '<-', '(' lub '.' po identyfikatorze, a znaleziono {_current.Type}.",
-                _current.Position
-            );
+            throw Expected("'<-', '(', '.' lub '?.' po identyfikatorze");
         }
 
         while (Check(TokenType.Dot) || Check(TokenType.NullConditionalDot))
@@ -710,24 +710,21 @@ public sealed class Parser
                 int savedDepth = _loopDepth;
                 _loopDepth = 0;
                 Block body = TryParseBlock()
-                             ?? throw new ParserException("Oczekiwano '{' po 'Run()'.", _current.Position);
+                             ?? throw Expected("'{' po 'Run()'");
                 _loopDepth = savedDepth;
 
                 return new RunStatement(target, body, nullConditional, id.Position);
             }
 
             target = TryParseCallOrVar(target, nullConditional)
-                ?? throw new ParserException(
-                    $"Oczekiwano nazwy metody lub właściwości, a znaleziono {_current.Type}.",
-                    _current.Position
-                );
+                ?? throw Expected("nazwy metody lub właściwości");
         }
 
         // Przypisanie do atrybutu: a.pos <- pos(a, b) (blokuje a?.pos <- ...)
         if (target is MemberAccessExpression { IsNullConditional: false } member && Match(TokenType.Assign))
         {
             Expression value = TryParseExpression()
-                               ?? throw new ParserException("Oczekiwano wyrażenia po '<-'.", _current.Position);
+                               ?? throw Expected("wyrażenia po '<-'");
             return new MemberAssignmentStatement(member, value, id.Position);
         }
 
@@ -737,7 +734,7 @@ public sealed class Parser
         }
 
         throw new ParserException(
-            $"Odczyt właściwości nie jest instrukcją. Oczekiwano '<-' lub wywołania metody, a znaleziono {_current.Type}.",
+            $"Odczyt właściwości nie jest instrukcją. Oczekiwano '<-' lub wywołania metody, a znaleziono {TokenDescriptions.Describe(_current)}.",
             _current.Position
         );
     }

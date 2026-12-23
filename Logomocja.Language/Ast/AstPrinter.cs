@@ -52,6 +52,7 @@ public sealed class AstPrinter : IAstVisitor<string>
 
     public string VisitBlock(Block node)
     {
+        StackGuard.Check(node.Position);
         var sb = new StringBuilder();
         sb.Append(Indent).Append("(block");
 
@@ -162,11 +163,15 @@ public sealed class AstPrinter : IAstVisitor<string>
         return $"({op} {node.Operand.Accept(this)})";
     }
 
-    public string VisitBinaryExpression(BinaryExpression node) =>
-        $"({Symbol(node.Operator)} {node.Left.Accept(this)} {node.Right.Accept(this)})";
+    public string VisitBinaryExpression(BinaryExpression node)
+    {
+        StackGuard.Check(node.Position);
+        return $"({node.Operator.Symbol()} {node.Left.Accept(this)} {node.Right.Accept(this)})";
+    }
 
     public string VisitCallExpression(CallExpression node)
     {
+        StackGuard.Check(node.Position);
         string args = string.Concat(node.Arguments.Select(a => " " + a.Accept(this)));
         return node.Target is null
             ? $"(call {node.Name}{args})"
@@ -175,12 +180,14 @@ public sealed class AstPrinter : IAstVisitor<string>
 
     public string VisitNullableCallExpression(NullableCallExpression node)
     {
+        StackGuard.Check(node.Position);
         string args = string.Concat(node.Arguments.Select(a => " " + a.Accept(this)));
         return $"(call? {node.Target.Accept(this)} {node.Name}{args})";
     }
 
     public string VisitMemberAccessExpression(MemberAccessExpression node)
     {
+        StackGuard.Check(node.Position);
         string kind = node.IsNullConditional ? "member?" : "member";
         return $"({kind} {node.Target.Accept(this)} {node.Name})";
     }
@@ -190,24 +197,5 @@ public sealed class AstPrinter : IAstVisitor<string>
         TextPart t => $"\"{t.Text}\"",
         ExpressionPart e => e.Expression.Accept(this),
         _ => throw new NotSupportedException(part.GetType().Name),
-    };
-
-    private static string Symbol(BinaryOperator op) => op switch
-    {
-        BinaryOperator.Add => "+",
-        BinaryOperator.Subtract => "-",
-        BinaryOperator.Multiply => "*",
-        BinaryOperator.Divide => "/",
-        BinaryOperator.Modulo => "%",
-        BinaryOperator.Equal => "=",
-        BinaryOperator.NotEqual => "<>",
-        BinaryOperator.Less => "<",
-        BinaryOperator.Greater => ">",
-        BinaryOperator.LessOrEqual => "<=",
-        BinaryOperator.GreaterOrEqual => ">=",
-        BinaryOperator.And => "oraz",
-        BinaryOperator.Or => "lub",
-        BinaryOperator.NullCoalescing => "??",
-        _ => throw new NotSupportedException(op.ToString()),
     };
 }

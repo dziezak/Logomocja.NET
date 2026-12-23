@@ -14,6 +14,13 @@ public class Turtle
 
    public Turtle(string name) => Name = name;
 
+   public Turtle(string name, Position position, float heading, Color penColor) : this(name)
+   {
+      Pos = position;
+      Heading = Normalize(heading);
+      PenColor = penColor;
+   }
+
    public Drawable? Forward(float d)
    {
       float rad = Heading * MathF.PI / 180f;

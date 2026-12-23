@@ -131,7 +131,7 @@ public sealed class Lexer : ITokenSource
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamkniety komentarz rozpoczęty tutaj.", commentStart);
+            throw new LexerException("Niezamknięty komentarz rozpoczęty tutaj.", commentStart);
         }
         _reader.NextMove();
         return true;
@@ -181,7 +181,7 @@ public sealed class Lexer : ITokenSource
 
         if (_reader.IsAtEnd)
         {
-            throw new LexerException("Niezamkniety tekst rozpoczęty tutaj.", _tokenStart);
+            throw new LexerException("Niezamknięty tekst rozpoczęty tutaj.", _tokenStart);
         }
         return _buffer.ToString();
     }
@@ -257,7 +257,8 @@ public sealed class Lexer : ITokenSource
             if (c == '}')
             {
                 throw new LexerException(
-                    "Niesparowany znak '}' w tekście interpolowanym (użyj '\\}').",
+                    $"Niesparowany znak '}}' w tekście interpolowanym rozpoczętym wcześniej ({interpolatedStart}). " +
+                    "Brakuje zamykającego '\"' albo trzeba napisać '\\}'.",
                     _reader.Position
                 );
             }

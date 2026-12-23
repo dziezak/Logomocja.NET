@@ -3,9 +3,6 @@ using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Logomocja.Core;
-using Logomocja.Language.Ast;
-using Logomocja.Language.Lexing;
-using Logomocja.Language.Parsing;
 using Logomocja.Runtime;
 
 namespace Logomocja.Editor;
@@ -41,41 +38,16 @@ public partial class MainWindow : Window
     {
         var world = new World();
         var output = new StringWriter();
-        string code = CodeEditor.Text ?? string.Empty;
 
-        try
+        using var source = new StringReader(CodeEditor.Text ?? string.Empty);
+        RunResult result = new ProgramRunner().Run(source, world, output);
+        if (result.ErrorMessage is not null)
         {
-            using var reader = new StringReader(code);
-            var lexer = new Lexer(reader);
-            var parser = new Parser(lexer);
-            ProgramNode program = parser.ParseProgram();
+            output.WriteLine(result.ErrorMessage);
+        }
 
-            var interpreter = new Interpreter(world, output, BuiltinRegistry.Create());
-            interpreter.Execute(program);
-        }
-        catch (LexerException ex)
-        {
-            output.WriteLine(ex.Message);
-        }
-        catch (ParserException ex)
-        {
-            output.WriteLine($"Błąd składni (linia {ex.Position.Line}, kol. {ex.Position.Column}): {ex.Message}");
-        }
-        catch (RuntimeError ex)
-        {
-            string kind = ex.Kind == RuntimeErrorKind.Type ? "typu" : "wykonania";
-            output.WriteLine($"Błąd {kind} (linia {ex.Position.Line}, kol. {ex.Position.Column}): {ex.Message}");
-        }
-        catch (Exception ex)
-        {
-            output.WriteLine($"Błąd wewnętrzny: {ex.Message}");
-        }
-        finally
-        {
-            var renderer = new AvaloniaCanvasRenderer(DrawingCanvas, world.Canvas.Background);
-            world.Render(renderer);
-            OutputBox.Text = output.ToString();
-        }
+        world.Render(new AvaloniaCanvasRenderer(DrawingCanvas, world.Canvas.Background));
+        OutputBox.Text = output.ToString();
     }
 
     private void OnClearClick(object? sender, RoutedEventArgs e)

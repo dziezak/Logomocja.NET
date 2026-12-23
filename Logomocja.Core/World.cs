@@ -16,14 +16,20 @@ public sealed class World
         if (createDefaultTurtle) CreateTurtle(DefaultTurtleName);
     }
 
-    public Turtle CreateTurtle(string name)
+    public Turtle CreateTurtle(string name) => AddTurtle(new Turtle(name));
+
+    public Turtle CreateTurtle(string name, Position position, float heading, Color penColor) =>
+        AddTurtle(new Turtle(name, position, heading, penColor));
+
+    private Turtle AddTurtle(Turtle turtle)
     {
-        if (_turtles.ContainsKey(name)) throw new DuplicateTurtleException(name);
-        return _turtles[name] = new Turtle(name);
+        if (!_turtles.TryAdd(turtle.Name, turtle)) throw new DuplicateTurtleException(turtle.Name);
+        return turtle;
     }
 
-    public Turtle GetTurtle(string name) =>
-        _turtles.TryGetValue(name, out var t) ? t : throw new TurtleNotFoundException(name);
+    public Turtle? FindTurtle(string name) => _turtles.GetValueOrDefault(name);
+
+    public Turtle GetTurtle(string name) => FindTurtle(name) ?? throw new TurtleNotFoundException(name);
 
     public bool RemoveTurtle(string name, bool keepDrawings = true)
     {

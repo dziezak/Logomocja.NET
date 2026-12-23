@@ -1,9 +1,5 @@
 using System.Text;
 using Logomocja.Core;
-using Logomocja.Language;
-using Logomocja.Language.Ast;
-using Logomocja.Language.Lexing;
-using Logomocja.Language.Parsing;
 using Logomocja.Runtime;
 
 namespace Logomocja.Cli;
@@ -20,175 +16,185 @@ internal static class Program
         Console.InputEncoding = Encoding.UTF8;
         Console.OutputEncoding = Encoding.UTF8;
 
-        TextReader? reader = null;
-        bool ownsReader = false;
-        string? outputSvgPath = null;
-        bool dumpDrawing = false;
-        bool dumpTree = false;
-        var world = new World();
-
         try
         {
-            var sourceArgs = new List<string>();
-
-            for (int i = 0; i < args.Length; i++)
-            {
-                switch (args[i])
-                {
-                    case "--help" or "-h":
-                        PrintHelp();
-                        return ExitSuccess;
-
-                    case "-o" or "--output":
-                        if (i + 1 >= args.Length)
-                        {
-                            Console.Error.WriteLine("Błąd wejścia: opcja -o wymaga podania ścieżki pliku SVG.");
-                            return ExitIoError;
-                        }
-                        outputSvgPath = args[++i];
-                        break;
-
-                    case "--rysunek":
-                        dumpDrawing = true;
-                        break;
-
-                    case "--drzewo":
-                        dumpTree = true;
-                        break;
-
-                    case "-e" or "--eval":
-                        sourceArgs.Add(args[i]);
-                        if (i + 1 < args.Length) sourceArgs.Add(args[++i]);
-                        break;
-
-                    default:
-                        if (args[i] != "-" && args[i].StartsWith('-'))
-                        {
-                            Console.Error.WriteLine($"Błąd wejścia: nieznana opcja '{args[i]}'.");
-                            return ExitIoError;
-                        }
-                        sourceArgs.Add(args[i]);
-                        break;
-                }
-            }
-
-            reader = OpenSource(sourceArgs.ToArray(), out ownsReader);
-
-            var lexer = new Lexer(reader);
-            var parser = new Parser(lexer);
-            ProgramNode program = parser.ParseProgram();
-
-            if (dumpTree)
-            {
-                var printer = new AstPrinter();
-                Console.WriteLine(program.Accept(printer));
-                return ExitSuccess;
-            }
-
-            var builtins = BuiltinRegistry.Create();
-            var interpreter = new Interpreter(world, Console.Out, builtins);
-            interpreter.Execute(program);
-
-            WriteOutputs(world, outputSvgPath, dumpDrawing);
-            return ExitSuccess;
-        }
-        catch (LexerException ex)
-        {
-            Console.Error.WriteLine(ex.Message);
-            return ExitProgramError;
-        }
-        catch (ParserException ex)
-        {
-            Console.Error.WriteLine($"Błąd składni (linia {ex.Position.Line}, kol. {ex.Position.Column}): {ex.Message}");
-            return ExitProgramError;
-        }
-        catch (RuntimeError ex)
-        {
-            string kind = ex.Kind == RuntimeErrorKind.Type ? "typu" : "wykonania";
-            Console.Error.WriteLine($"Błąd {kind} (linia {ex.Position.Line}, kol. {ex.Position.Column}): {ex.Message}");
-            WriteOutputs(world, outputSvgPath, dumpDrawing);
-            return ExitProgramError;
-        }
-        catch (IOException ex)
-        {
-            Console.Error.WriteLine($"Błąd wejścia: {ex.Message}");
-            return ExitIoError;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            Console.Error.WriteLine($"Błąd wejścia: {ex.Message}");
-            return ExitIoError;
+            return Run(args, Console.In, Console.Out, Console.Error);
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Błąd wewnętrzny: {ex.Message}");
             return ExitInternalError;
         }
-        finally
+    }
+
+    // Całe działanie CLI bez odwołań do Console, żeby testy mogły je uruchomić w pamięci.
+    internal static int Run(string[] args, TextReader stdin, TextWriter stdout, TextWriter stderr)
+    {
+        string? outputSvgPath = null;
+        bool dumpDrawing = false;
+        bool dumpTree = false;
+        var sourceArgs = new List<string>();
+
+        for (int i = 0; i < args.Length; i++)
         {
-            if (ownsReader)
+            switch (args[i])
             {
-                reader?.Dispose();
+                case "--help" or "-h":
+                    PrintHelp(stdout);
+                    return ExitSuccess;
+
+                case "-o" or "--output":
+                    if (i + 1 >= args.Length)
+                    {
+                        return InputError(stderr, "opcja -o wymaga podania ścieżki pliku SVG.");
+                    }
+                    outputSvgPath = args[++i];
+                    break;
+
+                case "--rysunek":
+                    dumpDrawing = true;
+                    break;
+
+                case "--drzewo":
+                    dumpTree = true;
+                    break;
+
+                case "-e" or "--eval":
+                    if (i + 1 >= args.Length)
+                    {
+                        return InputError(stderr, "opcja -e wymaga podania kodu programu.");
+                    }
+                    sourceArgs.Add(args[i]);
+                    sourceArgs.Add(args[++i]);
+                    break;
+
+                default:
+                    if (args[i] != "-" && args[i].StartsWith('-'))
+                    {
+                        return InputError(stderr, $"nieznana opcja '{args[i]}'.");
+                    }
+                    sourceArgs.Add(args[i]);
+                    break;
             }
         }
-    }
 
-    private static TextReader OpenSource(string[] args, out bool ownsReader)
-    {
-        switch (args)
+        TextReader? source;
+        try
         {
-            case ["-e" or "--eval", var code]:
-                ownsReader = true;
-                return new StringReader(code);
-            case ["-"]:
-                ownsReader = false;
-                return Console.In;
-            case [var path]:
-                ownsReader = true;
-                return OpenFile(path);
-            case []:
-                ownsReader = true;
-                return new StringReader("""
-                oto kwadrat(x){
-                   wynik x * x
+            source = OpenSource(sourceArgs.ToArray(), stdin);
+        }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            return InputError(stderr, $"nie można otworzyć pliku '{sourceArgs[0]}'{Reason(ex)}.");
+        }
+
+        if (source is null)
+        {
+            return InputError(stderr, "użycie: logomocja <plik.logo> | -e \"<kod>\" | -");
+        }
+
+        var world = new World();
+        var runner = new ProgramRunner();
+        RunResult result;
+        try
+        {
+            result = dumpTree ? runner.PrintTree(source, stdout) : runner.Run(source, world, stdout);
+        }
+        catch (IOException)
+        {
+            return InputError(stderr, "nie można odczytać programu albo wypisać wyniku.");
+        }
+        finally
+        {
+            if (!ReferenceEquals(source, stdin))
+            {
+                source.Dispose();
+            }
+        }
+
+        // Najpierw wyjście programu, potem komunikat o błędzie.
+        stdout.Flush();
+        if (result.ErrorMessage is not null)
+        {
+            stderr.WriteLine(result.ErrorMessage);
+        }
+
+        // Rysunek zostaje także po błędzie w trakcie działania programu.
+        if (result.Started)
+        {
+            if (dumpDrawing)
+            {
+                world.Render(new TextDumpRenderer(stdout));
+            }
+
+            if (outputSvgPath is not null)
+            {
+                try
+                {
+                    WriteSvg(world, outputSvgPath);
                 }
-
-                start {
-                    x <- 10
-                    pisz($"wynik: {kwadrat(x) + x} x")
+                catch (Exception ex) when (IsFileError(ex))
+                {
+                    return InputError(stderr, $"nie można zapisać pliku '{outputSvgPath}'{Reason(ex)}.");
                 }
-                """);
-            default:
-                ownsReader = false;
-                throw new IOException("Użycie: logomocja <plik.logo> | -e \"<kod>\" | -");
+            }
         }
-    }
 
-    private static TextReader OpenFile(string path)
-    {
-        FileStream stream = File.OpenRead(path);
-        return new StreamReader(stream, Encoding.UTF8);
-    }
-
-    private static void WriteOutputs(World world, string? outputSvgPath, bool dumpDrawing)
-    {
-        if (dumpDrawing)
+        return result.Status switch
         {
-            var textRenderer = new TextDumpRenderer(Console.Out);
-            world.Render(textRenderer);
-        }
-
-        if (outputSvgPath is not null)
-        {
-            var svgRenderer = new SvgRenderer(world.Canvas.Background);
-            world.Render(svgRenderer);
-            File.WriteAllText(outputSvgPath, svgRenderer.BuildSvg(), Encoding.UTF8);
-        }
+            RunStatus.Success => ExitSuccess,
+            RunStatus.ProgramError => ExitProgramError,
+            _ => ExitInternalError,
+        };
     }
 
-    private static void PrintHelp()
+    private static int InputError(TextWriter stderr, string description)
     {
-        Console.WriteLine("""
+        stderr.WriteLine($"Błąd wejścia: {description}");
+        return ExitIoError;
+    }
+
+    private static bool IsFileError(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
+
+    // Komunikaty wyjątków .NET są po angielsku, więc przyczynę opisujemy sami.
+    private static string Reason(Exception ex) => ex switch
+    {
+        FileNotFoundException => " (plik nie istnieje)",
+        DirectoryNotFoundException => " (katalog nie istnieje)",
+        UnauthorizedAccessException => " (brak uprawnień albo to katalog)",
+        _ => "",
+    };
+
+    // Zwraca null, gdy argumenty nie wskazują dokładnie jednego źródła.
+    private static TextReader? OpenSource(string[] args, TextReader stdin) => args switch
+    {
+        ["-e" or "--eval", var code] => new StringReader(code),
+        ["-"] => stdin,
+        [var path] => new StreamReader(File.OpenRead(path), Encoding.UTF8),
+        [] => new StringReader("""
+            oto kwadrat(x){
+               wynik x * x
+            }
+
+            start {
+                x <- 10
+                pisz($"wynik: {kwadrat(x) + x} x")
+            }
+            """),
+        _ => null,
+    };
+
+    private static void WriteSvg(World world, string path)
+    {
+        var renderer = new SvgRenderer(world.Canvas.Background);
+        world.Render(renderer);
+        File.WriteAllText(path, renderer.BuildSvg(), Encoding.UTF8);
+    }
+
+    private static void PrintHelp(TextWriter stdout)
+    {
+        stdout.WriteLine("""
             Użycie:
               logomocja <plik.logo>              uruchom program z pliku
               logomocja -e "<kod>"               uruchom program podany jako tekst
