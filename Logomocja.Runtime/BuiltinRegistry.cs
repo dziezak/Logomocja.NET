@@ -104,7 +104,8 @@ public static class BuiltinRegistry
         new BuiltinFunction("koło", 1, (interpreter, args, pos) =>
         {
             float radius = ReadRadius(args[0], "koło", "koła", pos);
-            interpreter.World.Canvas.Add(interpreter.ActiveTurtle.FillCircle(radius));
+            Drawable? drawn = interpreter.ActiveTurtle.FillCircle(radius);
+            if (drawn is not null) interpreter.World.Canvas.Add(drawn);
             return null;
         }),
 

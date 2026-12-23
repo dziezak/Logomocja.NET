@@ -71,5 +71,6 @@ public class Turtle
    public Drawable? Circle(float radius) =>
       IsPenDown ? new Circle(Name, Pos, radius, PenColor, PenSize) : null;
 
-   public Drawable FillCircle(float radius) => new FilledCircle(Name, Pos, radius, FillColor);
+   public Drawable? FillCircle(float radius) =>
+      IsPenDown ? new FilledCircle(Name, Pos, radius, FillColor) : null;
 }
