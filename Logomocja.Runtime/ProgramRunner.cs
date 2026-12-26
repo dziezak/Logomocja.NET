@@ -16,9 +16,10 @@ public enum RunStatus
 
 public sealed record RunResult(RunStatus Status, string? ErrorMessage, bool Started);
 
-public sealed class ProgramRunner(int maxCallDepth = 1000, int stackSize = ProgramRunner.DefaultStackSize)
+public sealed class ProgramRunner(InterpreterOptions? options = null, int stackSize = ProgramRunner.DefaultStackSize)
 {
     public const int DefaultStackSize = 256 * 1024 * 1024;
+    private const string OutOfMemoryDescription = "Programowi zabrakło pamięci.";
 
     public RunResult Run(TextReader source, World world, TextWriter output) =>
         RunOnLargeStack(markStarted =>
@@ -27,9 +28,17 @@ public sealed class ProgramRunner(int maxCallDepth = 1000, int stackSize = Progr
             ProgramNode program = Parse(source);
             SemanticAnalyzer.Check(program, builtins.ToDictionary(b => b.Name, b => b.Arities));
 
-            var interpreter = new Interpreter(world, output, builtins, maxCallDepth);
+            var interpreter = new Interpreter(world, output, builtins, options);
             markStarted();
-            interpreter.Execute(program);
+            try
+            {
+                interpreter.Execute(program);
+            }
+            catch (OutOfMemoryException)
+            {
+                world.Reset();
+                throw new RuntimeError(RuntimeErrorKind.Runtime, OutOfMemoryDescription, interpreter.CurrentPosition);
+            }
         });
 
     public RunResult PrintTree(TextReader source, TextWriter output) =>
@@ -61,6 +70,10 @@ public sealed class ProgramRunner(int maxCallDepth = 1000, int stackSize = Progr
                     $"Nieobsłużony błąd: {Interpreter.FormatValue(ex.Value)}",
                     ex.Position);
                 result = new RunResult(RunStatus.ProgramError, error.Message, started);
+            }
+            catch (OutOfMemoryException)
+            {
+                result = new RunResult(RunStatus.ProgramError, $"Błąd wykonania: {OutOfMemoryDescription}", started);
             }
             catch (IOException ex)
             {

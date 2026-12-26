@@ -21,8 +21,7 @@ public static class BuiltinRegistry
         {
             float x = (float)Interpreter.ExpectNumber(args[0], "idź_do", pos);
             float y = (float)Interpreter.ExpectNumber(args[1], "idź_do", pos);
-            Drawable? drawn = interpreter.ActiveTurtle.SetPosition(new Position(x, y));
-            if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+            interpreter.Move(interpreter.ActiveTurtle, t => t.SetPosition(new Position(x, y)), pos);
             return null;
         }),
 
@@ -33,10 +32,9 @@ public static class BuiltinRegistry
             return null;
         }),
 
-        new BuiltinFunction("środek", 0, (interpreter, _, _) =>
+        new BuiltinFunction("środek", 0, (interpreter, _, pos) =>
         {
-            Drawable? drawn = interpreter.ActiveTurtle.Home();
-            if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+            interpreter.Move(interpreter.ActiveTurtle, t => t.Home(), pos);
             return null;
         }),
 
@@ -96,16 +94,14 @@ public static class BuiltinRegistry
         new BuiltinFunction("okrąg", 1, (interpreter, args, pos) =>
         {
             float radius = ReadRadius(args[0], "okrąg", "okręgu", pos);
-            Drawable? drawn = interpreter.ActiveTurtle.Circle(radius);
-            if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+            interpreter.Draw(interpreter.ActiveTurtle, t => t.Circle(radius), pos);
             return null;
         }),
 
         new BuiltinFunction("koło", 1, (interpreter, args, pos) =>
         {
             float radius = ReadRadius(args[0], "koło", "koła", pos);
-            Drawable? drawn = interpreter.ActiveTurtle.FillCircle(radius);
-            if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+            interpreter.Draw(interpreter.ActiveTurtle, t => t.FillCircle(radius), pos);
             return null;
         }),
 
@@ -115,10 +111,9 @@ public static class BuiltinRegistry
             return null;
         }),
 
-        new BuiltinFunction("koniec_wypełnienia", 0, (interpreter, _, _) =>
+        new BuiltinFunction("koniec_wypełnienia", 0, (interpreter, _, pos) =>
         {
-            Drawable? drawn = interpreter.ActiveTurtle.EndFill();
-            if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+            interpreter.Draw(interpreter.ActiveTurtle, t => t.EndFill(), pos);
             return null;
         }),
 
@@ -147,6 +142,14 @@ public static class BuiltinRegistry
         new BuiltinFunction("żółw", [1, 4], (interpreter, args, pos) =>
         {
             string name = Interpreter.ExpectString(args[0], "żółw", pos);
+            if (interpreter.World.Turtles.Count >= interpreter.Options.MaxTurtles)
+            {
+                throw new RuntimeError(
+                    RuntimeErrorKind.Runtime,
+                    $"Zbyt wiele żółwi (najwyżej {interpreter.Options.MaxTurtles}).",
+                    pos);
+            }
+
             try
             {
                 return args.Count == 1
@@ -192,9 +195,9 @@ public static class BuiltinRegistry
             return null;
         }),
 
-        new BuiltinFunction("pisz", 1, (interpreter, args, _) =>
+        new BuiltinFunction("pisz", 1, (interpreter, args, pos) =>
         {
-            interpreter.Output.WriteLine(Interpreter.FormatValue(args[0]));
+            interpreter.Print(Interpreter.FormatValue(args[0]), pos);
             return null;
         }),
 
@@ -217,8 +220,7 @@ public static class BuiltinRegistry
     private static object? Forward(Interpreter interpreter, IReadOnlyList<object?> args, SourcePosition pos)
     {
         float distance = (float)Interpreter.ExpectNumber(args[0], "naprzód", pos);
-        Drawable? drawn = interpreter.ActiveTurtle.Forward(distance);
-        if (drawn is not null) interpreter.World.Canvas.Add(drawn);
+        interpreter.Move(interpreter.ActiveTurtle, t => t.Forward(distance), pos);
         return null;
     }
 

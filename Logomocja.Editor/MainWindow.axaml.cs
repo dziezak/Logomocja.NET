@@ -28,6 +28,8 @@ public partial class MainWindow : Window
         }
         """;
 
+    private static readonly InterpreterOptions Limits = new(MaxDrawables: 100_000, MaxOutputLength: 1_000_000);
+
     public MainWindow()
     {
         InitializeComponent();
@@ -40,14 +42,22 @@ public partial class MainWindow : Window
         var output = new StringWriter();
 
         using var source = new StringReader(CodeEditor.Text ?? string.Empty);
-        RunResult result = new ProgramRunner().Run(source, world, output);
+        RunResult result = new ProgramRunner(Limits).Run(source, world, output);
         if (result.ErrorMessage is not null)
         {
             output.WriteLine(result.ErrorMessage);
         }
 
-        world.Render(new AvaloniaCanvasRenderer(DrawingCanvas, world.Canvas.Background));
-        OutputBox.Text = output.ToString();
+        try
+        {
+            world.Render(new AvaloniaCanvasRenderer(DrawingCanvas, world.Canvas.Background));
+            OutputBox.Text = output.ToString();
+        }
+        catch (OutOfMemoryException)
+        {
+            DrawingCanvas.Children.Clear();
+            OutputBox.Text = "Wynik programu nie mieści się w pamięci edytora.";
+        }
     }
 
     private void OnClearClick(object? sender, RoutedEventArgs e)

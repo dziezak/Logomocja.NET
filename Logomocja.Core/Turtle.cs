@@ -10,6 +10,7 @@ public class Turtle
    public float PenSize { get; set; } = 1f;
    public bool IsVisible { get; set; } = true;
    private List<Position>? _fillPath;
+   public int FillPointCount => _fillPath?.Count ?? 0;
    public Color FillColor { get; set; } = Color.Black;
 
    public Turtle(string name) => Name = name;

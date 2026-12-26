@@ -27,7 +27,6 @@ internal static class Program
         }
     }
 
-    // Całe działanie CLI bez odwołań do Console, żeby testy mogły je uruchomić w pamięci.
     internal static int Run(string[] args, TextReader stdin, TextWriter stdout, TextWriter stderr)
     {
         string? outputSvgPath = null;
@@ -112,14 +111,12 @@ internal static class Program
             }
         }
 
-        // Najpierw wyjście programu, potem komunikat o błędzie.
         stdout.Flush();
         if (result.ErrorMessage is not null)
         {
             stderr.WriteLine(result.ErrorMessage);
         }
 
-        // Rysunek zostaje także po błędzie w trakcie działania programu.
         if (result.Started)
         {
             if (dumpDrawing)
@@ -133,7 +130,7 @@ internal static class Program
                 {
                     WriteSvg(world, outputSvgPath);
                 }
-                catch (Exception ex) when (IsFileError(ex))
+                catch (Exception ex) when (IsFileError(ex) || ex is OutOfMemoryException)
                 {
                     return InputError(stderr, $"nie można zapisać pliku '{outputSvgPath}'{Reason(ex)}.");
                 }
@@ -157,16 +154,15 @@ internal static class Program
     private static bool IsFileError(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
-    // Komunikaty wyjątków .NET są po angielsku, więc przyczynę opisujemy sami.
     private static string Reason(Exception ex) => ex switch
     {
         FileNotFoundException => " (plik nie istnieje)",
         DirectoryNotFoundException => " (katalog nie istnieje)",
         UnauthorizedAccessException => " (brak uprawnień albo to katalog)",
+        OutOfMemoryException => " (rysunek nie mieści się w pamięci)",
         _ => "",
     };
 
-    // Zwraca null, gdy argumenty nie wskazują dokładnie jednego źródła.
     private static TextReader? OpenSource(string[] args, TextReader stdin) => args switch
     {
         ["-e" or "--eval", var code] => new StringReader(code),

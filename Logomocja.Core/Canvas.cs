@@ -4,6 +4,7 @@ public sealed class Canvas
 {
     private readonly List<Drawable> _items = new();
     public Color Background { get; set; } = Color.White;
+    public int Count => _items.Count;
 
     public void Add(Drawable d) => _items.Add(d);
     public void Clear() => _items.Clear();

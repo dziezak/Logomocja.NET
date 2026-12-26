@@ -9,26 +9,28 @@ namespace Logomocja.Runtime;
 
 public sealed class Interpreter : IAstVisitor<object?>
 {
-    public const int MaxTextLength = 10_000_000;
-
     public World World { get; }
     public TextWriter Output { get; }
-    public int MaxCallDepth { get; }
+    public InterpreterOptions Options { get; }
+    public SourcePosition CurrentPosition { get; private set; } = new(1, 1);
+
+    private static readonly object SkippedChain = new();
 
     private readonly Dictionary<string, ICallable> _procedures = new();
     private readonly Stack<Turtle> _activeTurtles = new();
     private Environment _env = new();
     private int _callDepth;
+    private long _outputLength;
 
     public Interpreter(
         World world,
         TextWriter output,
         IEnumerable<ICallable>? builtins = null,
-        int maxCallDepth = 1000)
+        InterpreterOptions? options = null)
     {
         World = world;
         Output = output;
-        MaxCallDepth = maxCallDepth;
+        Options = options ?? InterpreterOptions.Default;
 
         if (World.Turtles.FirstOrDefault(t => t.Name == World.DefaultTurtleName) is { } defaultTurtle)
         {
@@ -68,22 +70,23 @@ public sealed class Interpreter : IAstVisitor<object?>
         EnsureStack(node.Position);
         foreach (var stmt in node.Statements)
         {
+            CurrentPosition = stmt.Position;
             stmt.Accept(this);
         }
 
         return null;
     }
 
-    internal object? InvokeUserProcedure(
+    private object? InvokeUserProcedure(
         ProcedureDefinition proc,
         IReadOnlyList<object?> arguments,
         SourcePosition callPosition)
     {
-        if (_callDepth >= MaxCallDepth)
+        if (_callDepth >= Options.MaxCallDepth)
         {
             throw new RuntimeError(
                 RuntimeErrorKind.Runtime,
-                $"Przekroczono maksymalną głębokość wywołań ({MaxCallDepth}).",
+                $"Przekroczono maksymalną głębokość wywołań ({Options.MaxCallDepth}).",
                 callPosition);
         }
 
@@ -113,6 +116,53 @@ public sealed class Interpreter : IAstVisitor<object?>
     
     // rzeczy zmieniajace stan
 
+    internal void Print(string text, SourcePosition position)
+    {
+        long length = _outputLength + text.Length + 1;
+        if (length > Options.MaxOutputLength)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Program wypisał zbyt dużo tekstu (najwyżej {Options.MaxOutputLength} znaków).",
+                position);
+        }
+
+        Output.WriteLine(text);
+        _outputLength = length;
+    }
+
+    internal void Move(Turtle turtle, Func<Turtle, Drawable?> action, SourcePosition position)
+    {
+        if (turtle.FillPointCount >= Options.MaxFillPoints)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Wypełniana figura ma zbyt wiele punktów (najwyżej {Options.MaxFillPoints}).",
+                position);
+        }
+
+        Draw(turtle, action, position);
+    }
+
+    internal void Draw(Turtle turtle, Func<Turtle, Drawable?> action, SourcePosition position)
+    {
+        Drawable? drawn = action(turtle);
+        if (drawn is null)
+        {
+            return;
+        }
+
+        if (World.Canvas.Count >= Options.MaxDrawables)
+        {
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Rysunek ma zbyt wiele elementów (najwyżej {Options.MaxDrawables}).",
+                position);
+        }
+
+        World.Canvas.Add(drawn);
+    }
+
     public object? VisitAssignmentStatement(AssignmentStatement node)
     {
         object? value = node.Value.Accept(this);
@@ -138,8 +188,7 @@ public sealed class Interpreter : IAstVisitor<object?>
             case "pos":
                 if (value is not Position pos)
                     throw TypeError("Właściwość 'pos' wymaga wartości typu pozycja.", node.Position);
-                Drawable? drawn = turtle.SetPosition(pos);
-                if (drawn is not null) World.Canvas.Add(drawn);
+                Move(turtle, t => t.SetPosition(pos), node.Position);
                 break;
 
             case "heading":
@@ -164,9 +213,8 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitRunStatement(RunStatement node)
     {
-        object? targetObj = node.Target.Accept(this);
-
-        if (targetObj is null && node.IsNullConditional)
+        object? targetObj = EvaluateLink(node.Target);
+        if (IsSkipped(targetObj, node.IsNullConditional))
         {
             return null;
         }
@@ -409,7 +457,7 @@ public sealed class Interpreter : IAstVisitor<object?>
         }
     }
 
-    private static object Compute(BinaryExpression node, object? left, object? right) =>
+    private object Compute(BinaryExpression node, object? left, object? right) =>
         (node.Operator, left, right) switch
         {
             // Arytmetyka + konkatenacja tekstów
@@ -455,49 +503,63 @@ public sealed class Interpreter : IAstVisitor<object?>
                 node.Position),
         };
 
-    public object? VisitCallExpression(CallExpression node)
+    public object? VisitCallExpression(CallExpression node) => EndOfChain(EvaluateLink(node));
+
+    public object? VisitNullableCallExpression(NullableCallExpression node) => EndOfChain(EvaluateLink(node));
+
+    public object? VisitMemberAccessExpression(MemberAccessExpression node) => EndOfChain(EvaluateLink(node));
+
+    private static object? EndOfChain(object? value) => ReferenceEquals(value, SkippedChain) ? null : value;
+
+    private static bool IsSkipped(object? target, bool isNullConditional) =>
+        ReferenceEquals(target, SkippedChain) || (target is null && isNullConditional);
+
+    private object? EvaluateLink(Expression node) => node switch
+    {
+        CallExpression { Target: null } call => CallProcedure(call),
+        CallExpression call => CallMethod(call.Target, false, call.Name, call.Arguments, call.Position),
+        NullableCallExpression call => CallMethod(call.Target, true, call.Name, call.Arguments, call.Position),
+        MemberAccessExpression member => ReadMember(member),
+        _ => node.Accept(this),
+    };
+
+    private object? CallProcedure(CallExpression node)
     {
         EnsureStack(node.Position);
         var args = EvaluateArguments(node.Arguments);
-
-        if (node.Target is null)
+        if (!_procedures.TryGetValue(node.Name, out ICallable? callable))
         {
-            if (!_procedures.TryGetValue(node.Name, out ICallable? callable))
-            {
-                throw new RuntimeError(
-                    RuntimeErrorKind.Runtime,
-                    $"Nieznana procedura '{node.Name}'.",
-                    node.Position);
-            }
-
-            CheckArity($"Procedura '{node.Name}'", callable, args.Count, node.Position);
-            return callable.Call(this, args, node.Position);
+            throw new RuntimeError(
+                RuntimeErrorKind.Runtime,
+                $"Nieznana procedura '{node.Name}'.",
+                node.Position);
         }
 
-        object? targetObj = node.Target.Accept(this);
-        return InvokeMethodOnTarget(targetObj, node.Name, args, node.Position);
+        CheckArity($"Procedura '{node.Name}'", callable, args.Count, node.Position);
+        return callable.Call(this, args, node.Position);
     }
 
-    public object? VisitNullableCallExpression(NullableCallExpression node)
+    private object? CallMethod(
+        Expression target,
+        bool isNullConditional,
+        string name,
+        IReadOnlyList<Expression> arguments,
+        SourcePosition position)
     {
-        EnsureStack(node.Position);
-        object? targetObj = node.Target.Accept(this);
-        if (targetObj is null)
-        {
-            return null;
-        }
-
-        var args = EvaluateArguments(node.Arguments);
-        return InvokeMethodOnTarget(targetObj, node.Name, args, node.Position);
+        EnsureStack(position);
+        object? targetObj = EvaluateLink(target);
+        return IsSkipped(targetObj, isNullConditional)
+            ? SkippedChain
+            : InvokeMethodOnTarget(targetObj, name, EvaluateArguments(arguments), position);
     }
 
-    public object? VisitMemberAccessExpression(MemberAccessExpression node)
+    private object? ReadMember(MemberAccessExpression node)
     {
         EnsureStack(node.Position);
-        object? targetObj = node.Target.Accept(this);
-        if (targetObj is null && node.IsNullConditional)
+        object? targetObj = EvaluateLink(node.Target);
+        if (IsSkipped(targetObj, node.IsNullConditional))
         {
-            return null;
+            return SkippedChain;
         }
 
         if (targetObj is null)
@@ -590,7 +652,6 @@ public sealed class Interpreter : IAstVisitor<object?>
         }
     }
 
-    // StackOverflowException nie da się złapać, więc check zapasu, zanim się skończy.
     private static void EnsureStack(SourcePosition position)
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -602,19 +663,19 @@ public sealed class Interpreter : IAstVisitor<object?>
         }
     }
 
-    private static string Concat(string left, string right, SourcePosition position)
+    private string Concat(string left, string right, SourcePosition position)
     {
         EnsureTextLength((long)left.Length + right.Length, position);
         return left + right;
     }
 
-    private static void EnsureTextLength(long length, SourcePosition position)
+    private void EnsureTextLength(long length, SourcePosition position)
     {
-        if (length > MaxTextLength)
+        if (length > Options.MaxTextLength)
         {
             throw new RuntimeError(
                 RuntimeErrorKind.Runtime,
-                $"Przekroczono maksymalną długość tekstu ({MaxTextLength} znaków).",
+                $"Przekroczono maksymalną długość tekstu ({Options.MaxTextLength} znaków).",
                 position);
         }
     }
@@ -658,13 +719,16 @@ public sealed class Interpreter : IAstVisitor<object?>
     {
         null => "brak",
         bool b => b ? "prawda" : "fałsz",
-        decimal d => d.ToString(CultureInfo.InvariantCulture),
+        decimal d => FormatNumber(d),
         string s => s,
         Position p => $"({FormatCoordinate(p.X)}, {FormatCoordinate(p.Y)})",
         Color c => $"({c.R}, {c.G}, {c.B})",
         Turtle t => $"żółw '{t.Name}'",
         _ => value.ToString() ?? "brak",
     };
+
+    private static string FormatNumber(decimal value) =>
+        value == 0 ? "0" : value.ToString("0.############################", CultureInfo.InvariantCulture);
 
     private static bool SamePosition(Position left, Position right) =>
         SameCoordinate(left.X, right.X) && SameCoordinate(left.Y, right.Y);
@@ -674,7 +738,7 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     private static string FormatCoordinate(float value) =>
         FitsNumber(value)
-            ? ((decimal)value).ToString(CultureInfo.InvariantCulture)
+            ? FormatNumber((decimal)value)
             : value.ToString(CultureInfo.InvariantCulture);
 
     private static bool FitsNumber(float value) => MathF.Abs(value) < (float)decimal.MaxValue;
