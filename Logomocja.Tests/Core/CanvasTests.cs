@@ -19,21 +19,22 @@ public sealed class CanvasTests
     }
 
     [Fact]
-    public void FillCircle_UsesFillColorAndIgnoresPen()
+    public void FillCircle_UsesFillColorAndIsDrawnOnlyWithPenDown()
     {
         var turtle = new Turtle("a")
         {
             PenColor = new Color(9, 9, 9),
             FillColor = new Color(1, 2, 3),
-            IsPenDown = false,
         };
         turtle.SetPosition(new Position(4, 5));
 
         var renderer = new TestRenderer();
-        turtle.FillCircle(6).Draw(renderer);
+        turtle.FillCircle(6)!.Draw(renderer);
+        turtle.IsPenDown = false;
 
         Assert.Equal(new TestRenderer.DiscCall(new Position(4, 5), 6, new Color(1, 2, 3)), Assert.Single(renderer.Discs));
         Assert.Equal(new Position(4, 5), turtle.Pos);
+        Assert.Null(turtle.FillCircle(6));
     }
 
     [Fact]

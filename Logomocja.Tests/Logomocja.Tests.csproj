@@ -21,11 +21,12 @@
   <ItemGroup>
     <ProjectReference Include="..\Logomocja.Core\Logomocja.Core.csproj" />
     <ProjectReference Include="..\Logomocja.Language\Logomocja.Language.csproj" />
+    <ProjectReference Include="..\Logomocja.Runtime\Logomocja.Runtime.csproj" />
+    <ProjectReference Include="..\Logomocja.Cli\Logomocja.Cli.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Acceptance\" />
-    <Folder Include="Language\Parser\" />
+    <None Include="Acceptance\cases\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
