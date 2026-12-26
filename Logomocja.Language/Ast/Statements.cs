@@ -112,7 +112,7 @@ public sealed record ContinueStatement(SourcePosition Position) : Statement(Posi
     }
 }
 
-// a.pos <- pos(a, b)
+// a.pos <- pos(a, b), a?.pos <- pos(a, b)
 public sealed record MemberAssignmentStatement(
     MemberAccessExpression Target,
     Expression Value,

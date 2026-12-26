@@ -172,7 +172,12 @@ public sealed class Interpreter : IAstVisitor<object?>
 
     public object? VisitMemberAssignmentStatement(MemberAssignmentStatement node)
     {
-        object? targetObj = node.Target.Target.Accept(this);
+        object? targetObj = EvaluateLink(node.Target.Target);
+        if (IsSkipped(targetObj, node.Target.IsNullConditional))
+        {
+            return null;
+        }
+
         object? value = node.Value.Accept(this);
 
         if (targetObj is not Turtle turtle)
@@ -193,6 +198,10 @@ public sealed class Interpreter : IAstVisitor<object?>
 
             case "heading":
                 turtle.SetHeading((float)ExpectNumber(value, "heading", node.Position));
+                break;
+
+            case "color":
+                turtle.PenColor = ExpectColor(value, "color", node.Position);
                 break;
 
             default:

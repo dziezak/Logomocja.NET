@@ -665,7 +665,7 @@ public sealed class Parser
     }
 
     // instrukcja_id = identyfikator , "<-" , wyrażenie
-    //               | odwołanie , "." , identyfikator , "<-" , wyrażenie
+    //               | odwołanie , ( "." | "?." ) , identyfikator , "<-" , wyrażenie
     //               | odwołanie , ( "." | "?." ) , "Run" , "(" , ")" , blok
     //               | [ odwołanie , ( "." | "?." ) ] , identyfikator , argumenty ;
     // odwołanie = CallOrVar , { część_metody } ;
@@ -726,8 +726,8 @@ public sealed class Parser
                 ?? throw Expected("nazwy metody lub właściwości");
         }
 
-        // Przypisanie do atrybutu: a.pos <- pos(a, b) (blokuje a?.pos <- ...)
-        if (target is MemberAccessExpression { IsNullConditional: false } member && Match(TokenType.Assign))
+        // Przypisanie do atrybutu: a.pos <- pos(a, b) lub a?.pos <- pos(a, b)
+        if (target is MemberAccessExpression member && Match(TokenType.Assign))
         {
             Expression value = TryParseExpression()
                                ?? throw Expected("wyrażenia po '<-'");
