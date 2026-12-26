@@ -1,0 +1,8 @@
+(program
+  (start
+    (block
+      (assign p (call pos 50 0))
+      (call pisz ($ "start: " p))
+      (if (= p (call pos 50 0))
+        (block
+          (call pisz "ta sama pozycja"))))))

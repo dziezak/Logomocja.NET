@@ -1,0 +1,11 @@
+(program
+  (start
+    (block
+      (assign felek (call GetŻółw "Felek"))
+      (call? felek np 10)
+      (assign cel (?? (call? felek pozycja) (call pos 0 0)))
+      (assign kolor (?? (call? felek kolor) (call Kolor 0 0 0)))
+      (call pisz ($ "cel = " cel ", kolor = " kolor))
+      (if (= (call? felek nazwa) "Ala")
+        (block
+          (call pisz "to Ala"))))))

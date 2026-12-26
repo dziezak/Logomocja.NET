@@ -1,0 +1,10 @@
+(program
+  (start
+    (block
+      (try
+        (block
+          (assign ż (call GetŻółw "Nieistniejący"))
+          (call-on ż np 10))
+        (catch błąd
+          (block
+            (call pisz błąd)))))))

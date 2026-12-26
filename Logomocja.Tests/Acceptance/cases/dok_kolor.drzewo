@@ -1,0 +1,8 @@
+(program
+  (start
+    (block
+      (assign czerwony (call Kolor 255 0 0))
+      (assign bartek (call żółw "Bartek" (call pos 50 0) 90 czerwony))
+      (if (= (call-on bartek kolor) czerwony)
+        (block
+          (call pisz "czerwony"))))))

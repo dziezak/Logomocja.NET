@@ -1,0 +1,26 @@
+start {
+    x <- 7
+
+    # bez inaczej #
+    jeżeli (x > 5) {
+        np(10)
+    }
+
+    # z inaczej #
+    jeżeli (x % 2 = 0) {
+        pisz("parzysta")
+    } inaczej {
+        pisz("nieparzysta")
+    }
+
+    # łańcuch #
+    jeżeli (x < 0) {
+        pisz("ujemna")
+    } inaczej jeżeli (x = 0) {
+        pisz("zero")
+    } inaczej jeżeli (x < 10) {
+        pisz("mała")
+    } inaczej {
+        pisz("duża")
+    }
+}

@@ -1,0 +1,31 @@
+# cztery wypełnione koła i kwadrat, każda figura w innym kolorze #
+oto kółko(x, promień, r, g, b) {
+    kolor_wypełnienia(r, g, b)
+    podnieś_pisak()
+    idź_do(x, 0)
+    opuść_pisak()
+    koło(promień)
+}
+
+oto kwadrat(x, bok, r, g, b) {
+    kolor_wypełnienia(r, g, b)
+    podnieś_pisak()
+    idź_do(x - bok / 2, -bok / 2)
+    początek_wypełnienia()
+    powtórz (4) {
+        np(bok)
+        pw(90)
+    }
+    koniec_wypełnienia()
+}
+
+start {
+    ukryj_żółwia()
+
+    kółko(-220, 50, 220, 50, 50)
+    kółko(-110, 50, 245, 160, 30)
+    kółko(0, 50, 60, 170, 90)
+    kółko(110, 50, 50, 110, 220)
+
+    kwadrat(220, 100, 150, 70, 190)
+}

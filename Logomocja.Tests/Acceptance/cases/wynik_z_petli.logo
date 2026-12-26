@@ -1,0 +1,17 @@
+oto znajdź(cel) {
+    i <- 1
+    powtórz (10) {
+        j <- 1
+        powtórz (10) {
+            jeżeli (i * j = cel) { wynik $"{i} x {j}" }
+            j <- j + 1
+        }
+        i <- i + 1
+    }
+    wynik "nie ma"
+}
+
+start {
+    pisz(znajdź(12))
+    pisz(znajdź(97))
+}

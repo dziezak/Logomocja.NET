@@ -1,0 +1,5 @@
+start {
+    p <- pos(50, 0)
+    pisz($"start: {p}")                 # start: (50, 0) #
+    jeżeli (p = pos(50, 0)) { pisz("ta sama pozycja") }
+}

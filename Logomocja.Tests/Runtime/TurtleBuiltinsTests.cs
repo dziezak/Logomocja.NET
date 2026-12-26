@@ -149,6 +149,25 @@ public sealed class TurtleBuiltinsTests
     }
 
     [Fact]
+    public void AssignedColor_ChangesOnlyThePen()
+    {
+        ProgramRun run = RunOk("""
+            start {
+                a <- żółw("Ala") b <- żółw("Bob", pos(0, 0), 0, Kolor(1, 2, 3))
+                a.np(1)
+                a.color <- b.color
+                a.np(1)
+                b.color <- Kolor(9, 9, 9)
+                pisz($"{a.color} {a.kolor()} {b.color}")
+            }
+            """);
+
+        Assert.Equal("(1, 2, 3) (1, 2, 3) (9, 9, 9)", run.Output);
+        Assert.Equal([Color.Black, new Color(1, 2, 3)], run.Drawing.Lines.Select(line => line.Color));
+        Assert.Equal(Color.Black, run.World.GetTurtle("Ala").FillColor);
+    }
+
+    [Fact]
     public void CreatingTurtleAtPosition_DrawsNoLine()
     {
         ProgramRun run = RunOk("start { żółw(\"Ala\", pos(50, 0), 90, Kolor(255, 0, 0)) }");
@@ -238,7 +257,10 @@ public sealed class TurtleBuiltinsTests
     [InlineData("x <- l.pos", "typu", 10, "Nie można odczytać właściwości 'pos' na typie liczba.")]
     [InlineData("x <- a.wiek", "wykonania", 10, "Żółw nie ma właściwości 'wiek'.")]
     [InlineData("a.pos <- 5", "typu", 3, "Właściwość 'pos' wymaga wartości typu pozycja.")]
+    [InlineData("a.color <- 5", "typu", 3, "'color' oczekuje koloru, otrzymano liczba.")]
+    [InlineData("a?.color <- \"czerwony\"", "typu", 3, "'color' oczekuje koloru, otrzymano tekst.")]
     [InlineData("a.name <- \"B\"", "wykonania", 3, "Żółw nie ma właściwości do zapisu 'name'.")]
+    [InlineData("a?.name <- \"B\"", "wykonania", 3, "Żółw nie ma właściwości do zapisu 'name'.")]
     [InlineData("l.pos <- pos(1, 2)", "typu", 3, "Nie można przypisać właściwości na obiekcie typu liczba.")]
     public void WrongUse_IsReportedWithPosition(string statement, string kind, int column, string description) =>
         RunFailing(

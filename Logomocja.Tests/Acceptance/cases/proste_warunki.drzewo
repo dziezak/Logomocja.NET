@@ -1,0 +1,25 @@
+(program
+  (start
+    (block
+      (assign x 7)
+      (if (> x 5)
+        (block
+          (call np 10)))
+      (if (= (% x 2) 0)
+        (block
+          (call pisz "parzysta"))
+        (block
+          (call pisz "nieparzysta")))
+      (if (< x 0)
+        (block
+          (call pisz "ujemna"))
+        (block
+          (if (= x 0)
+            (block
+              (call pisz "zero"))
+            (block
+              (if (< x 10)
+                (block
+                  (call pisz "mała"))
+                (block
+                  (call pisz "duża"))))))))))

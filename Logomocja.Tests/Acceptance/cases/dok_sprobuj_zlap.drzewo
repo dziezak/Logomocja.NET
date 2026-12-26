@@ -1,0 +1,9 @@
+(program
+  (start
+    (block
+      (try
+        (block
+          (call pisz (/ 10 0)))
+        (catch e
+          (block
+            (call pisz "coś poszło nie tak")))))))

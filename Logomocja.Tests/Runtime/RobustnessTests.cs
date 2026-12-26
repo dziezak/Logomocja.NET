@@ -11,7 +11,7 @@ public sealed class RobustnessTests
     [Fact]
     public void Recursion_AtDepthLimit_Works()
     {
-        var runner = new ProgramRunner(maxCallDepth: 10);
+        var runner = new ProgramRunner(new InterpreterOptions(MaxCallDepth: 10));
 
         Assert.Equal("9", RunOk(Countdown + "start { pisz(f(9)) }", runner).Output);
         RunFailing(

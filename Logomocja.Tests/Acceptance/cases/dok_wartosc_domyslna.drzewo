@@ -1,0 +1,12 @@
+(program
+  (proc bezpieczna_pozycja (imię)
+    (block
+      (assign ż (call GetŻółw imię))
+      (return (?? (call? ż pozycja) (call pos 0 0)))))
+  (start
+    (block
+      (assign nazwa_obcego (?? (call? (call GetŻółw "Bob") nazwa) "nieznany"))
+      (call pisz nazwa_obcego)
+      (if (= (?? (call? (call GetŻółw "Ala") pozycja) (call pos 0 0)) (call pos 0 0))
+        (block
+          (call pisz "w punkcie startu"))))))

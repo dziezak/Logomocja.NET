@@ -1,0 +1,29 @@
+(program
+  (proc fib (n)
+    (block
+      (if (lub (= n 0) (= n 1))
+        (block
+          (return n)))
+      (return (+ (call fib (- n 1)) (call fib (- n 2))))))
+  (proc opis (i)
+    (block
+      (if (= (% i 15) 0)
+        (block
+          (return "FizzBuzz"))
+        (block
+          (if (= (% i 3) 0)
+            (block
+              (return "Fizz"))
+            (block
+              (if (= (% i 5) 0)
+                (block
+                  (return "Buzz"))
+                (block
+                  (return ($ i))))))))))
+  (start
+    (block
+      (assign i 1)
+      (repeat 15
+        (block
+          (call pisz ($ i ": " (call opis i) ", fib(" i ") = " (call fib i)))
+          (assign i (+ i 1)))))))

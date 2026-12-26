@@ -1,0 +1,5 @@
+start {
+    czerwony <- Kolor(255, 0, 0)
+    bartek <- żółw("Bartek", pos(50, 0), 90, czerwony)
+    jeżeli (bartek.kolor() = czerwony) { pisz("czerwony") }
+}

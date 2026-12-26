@@ -1,0 +1,19 @@
+(program
+  (proc wielokąt (ż boki długość)
+    (block
+      (repeat boki
+        (block
+          (call-on ż np długość)
+          (call-on ż pw (/ 360 boki))))))
+  (start
+    (block
+      (assign ala (call żółw "Ala"))
+      (assign bartek (call żółw "Bartek" (call pos 50 0) 90 (call Kolor 255 0 0)))
+      (call wielokąt ala 5 80)
+      (call wielokąt bartek 3 60)
+      (run bartek
+        (block
+          (repeat 8
+            (block
+              (call np 40)
+              (call pw 45))))))))

@@ -92,9 +92,30 @@ public sealed class InterpreterExpressionTests
     [InlineData("$\"{pos(50, -2.5)} {Kolor(255, 0, 7)}\"", "(50, -2.5) (255, 0, 7)")]
     [InlineData("$\"zewnątrz {$\"wewnątrz {1}\"}\"", "zewnątrz wewnątrz 1")]
     [InlineData("$\"{GetŻółw(\"logi\")}\"", "żółw 'logi'")]
-    [InlineData("liczba(\"-2.50\") + 1", "-1.50")]
+    [InlineData("liczba(\"-2.50\") + 1", "-1.5")]
     public void Text_IsBuiltFromValues(string expression, string expected) =>
         Assert.Equal(expected, Eval(expression));
+
+    [Theory]
+    [InlineData("100 * 0.5", "50")]
+    [InlineData("2.50 + 2.50", "5")]
+    [InlineData("1.0", "1")]
+    [InlineData("1200.10", "1200.1")]
+    [InlineData("100", "100")]
+    [InlineData("0.00", "0")]
+    [InlineData("-0.0", "0")]
+    [InlineData("-1.50", "-1.5")]
+    [InlineData("0.1 + 0.2", "0.3")]
+    [InlineData("1 / 3", "0.3333333333333333333333333333")]
+    [InlineData("0.0000000000000000000000000001", "0.0000000000000000000000000001")]
+    [InlineData("79228162514264337593543950335", "79228162514264337593543950335")]
+    [InlineData("-7.9228162514264337593543950335", "-7.9228162514264337593543950335")]
+    [InlineData("pos(2.50, -0.0)", "(2.5, 0)")]
+    public void Numbers_AreWrittenWithoutNeedlessZeros(string expression, string expected)
+    {
+        Assert.Equal(expected, Eval(expression));
+        Assert.Equal(expected, Eval($"$\"{{{expression}}}\""));
+    }
 
     [Fact]
     public void Formatting_DoesNotDependOnCulture()

@@ -1,0 +1,8 @@
+# Wyjście i rysunek sprzed błędu zostają. #
+start {
+    np(50)
+    pisz("przed błędem")
+    x <- 1 / 0
+    np(50)
+    pisz("po błędzie")
+}

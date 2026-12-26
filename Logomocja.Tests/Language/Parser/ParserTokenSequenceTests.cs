@@ -6,7 +6,6 @@ using static Logomocja.Language.Lexing.TokenType;
 
 namespace Logomocja.Tests.Language.Parser;
 
-// Testy samego parsera: wejściem jest ciąg tokenów, bez udziału leksera.
 public sealed class ParserTokenSequenceTests
 {
     private static (TokenType, object?) Id(string name) => (Identifier, name);
@@ -55,12 +54,15 @@ public sealed class ParserTokenSequenceTests
             AstPrinter.Inline(parser.ParseSingleExpression()));
     }
 
-    [Fact]
-    public void MemberAssignment_HasTargetNameAndValue()
+    [Theory]
+    [InlineData(Dot, false)]
+    [InlineData(NullConditionalDot, true)]
+    public void MemberAssignment_HasTargetNameAndValue(TokenType dot, bool isNullConditional)
     {
         var s = Assert.IsType<MemberAssignmentStatement>(
-            ParseStatement(Id("a"), T(Dot), Id("pos"), T(Assign), Num(5)));
+            ParseStatement(Id("a"), T(dot), Id("pos"), T(Assign), Num(5)));
 
+        Assert.Equal(isNullConditional, s.Target.IsNullConditional);
         Assert.Equal("pos", s.Target.Name);
         Assert.Equal("a", AstPrinter.Inline(s.Target.Target));
         Assert.Equal("5", AstPrinter.Inline(s.Value));
@@ -112,6 +114,11 @@ public sealed class ParserTokenSequenceTests
             5,
             "Odczyt właściwości nie jest instrukcją. Oczekiwano '<-' lub wywołania metody, a znaleziono '}'.",
             Id("a"), T(Dot), Id("pos"));
+        Fails(
+            5,
+            "Odczyt właściwości nie jest instrukcją. Oczekiwano '<-' lub wywołania metody, a znaleziono '}'.",
+            Id("a"), T(NullConditionalDot), Id("pos"));
+        Fails(6, "Oczekiwano wyrażenia po '<-', a znaleziono '}'.", Id("a"), T(NullConditionalDot), Id("pos"), T(Assign));
     }
 
     [Fact]

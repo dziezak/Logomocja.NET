@@ -1,0 +1,2 @@
+LINE (0, 0) -> (0, 10) color=(0,0,0) width=1
+TURTLE (0, 10) heading=0 color=(0,0,0)

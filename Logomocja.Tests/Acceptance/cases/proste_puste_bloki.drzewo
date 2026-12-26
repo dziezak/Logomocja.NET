@@ -1,0 +1,15 @@
+(program
+  (start
+    (block
+      (assign a 3)
+      (assign b 8)
+      (if (< a b)
+        (block
+          (if (> b 5)
+            (block
+              (call pisz "a < b i b > 5"))
+            (block
+              (call pisz "a < b i b <= 5"))))
+        (block
+          (if (= a b)
+            (block)))))))

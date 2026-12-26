@@ -1,0 +1,12 @@
+# Zwykła definicja procedury #
+oto kwadrat (bok) {
+    powtórz(4) {
+        np(bok)
+        pw(90)
+    }
+}
+
+# Program właściwy #
+start {
+    kwadrat(100)
+}

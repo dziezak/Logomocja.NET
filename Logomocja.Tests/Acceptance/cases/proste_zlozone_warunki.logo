@@ -1,0 +1,15 @@
+start {
+    x <- 4
+    y <- 10
+    ż <- GetŻółw("Ala")
+
+    jeżeli ((x > 1 lub y < 0) oraz nie (x = y)) { pw(90) }
+    jeżeli (ż = brak) { pisz("brak żółwia") }
+    jeżeli (ż?.nazwa() = "Ala") { pisz("to Ala") }
+    
+    # Dzięki wyższemu priorytetowi ?? nie wymaga już zewnętrznych nawiasów przed = ani + #
+    jeżeli (ż?.pozycja() ?? pos(0, 0) = pos(0, 0)) { pisz("w punkcie startu") }
+    dystans <- ż?.x() ?? 0 + 10
+    
+    jeżeli (nie prawda lub fałsz) { pisz("nigdy") }
+}

@@ -1,0 +1,8 @@
+oto f ()
+{
+	wynik limit
+}
+start {
+    limit <- 10
+    pisz($"{f()}")
+}

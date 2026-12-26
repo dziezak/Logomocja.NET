@@ -1,0 +1,8 @@
+(program
+  (proc f ()
+    (block
+      (return limit)))
+  (start
+    (block
+      (assign limit 10)
+      (call pisz ($ (call f))))))

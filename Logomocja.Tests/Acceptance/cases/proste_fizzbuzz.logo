@@ -1,0 +1,26 @@
+oto fib(n) {
+    jeżeli (n = 0 lub n = 1) {
+        wynik n
+    }
+    wynik fib(n - 1) + fib(n - 2)
+}
+
+oto opis(i) {
+    jeżeli (i % 15 = 0) {
+        wynik "FizzBuzz"
+    } inaczej jeżeli (i % 3 = 0) {
+        wynik "Fizz"
+    } inaczej jeżeli (i % 5 = 0) {
+        wynik "Buzz"
+    } inaczej {
+        wynik $"{i}"
+    }
+}
+
+start {
+    i <- 1
+    powtórz(15) {
+        pisz($"{i}: {opis(i)}, fib({i}) = {fib(i)}")
+        i <- i + 1
+    }
+}

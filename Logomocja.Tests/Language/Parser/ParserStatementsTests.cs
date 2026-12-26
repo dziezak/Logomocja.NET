@@ -251,12 +251,12 @@ public sealed class ParserStatementsTests
     [Theory]
     [InlineData("{ x <- 1")]
     [InlineData("{ 5 }")]
-    [InlineData("{ x }")]// sam identyfikator
+    [InlineData("{ x }")]
     [InlineData("{ x <- }")]
     [InlineData("{ <- 1 }")]
     [InlineData("{ f(1) + 2 }")]
     [InlineData("{ x.np(1) <- 2 }")]
-    [InlineData("{ x.a }")]// metoda bez nawiasów
+    [InlineData("{ x.a }")]
     [InlineData("{ x.Run { } }")]
     [InlineData("{ x.Run() }")]
     [InlineData("{ jeżeli a { } }")]
@@ -282,7 +282,7 @@ public sealed class ParserStatementsTests
     }
 
     [Theory]
-    [InlineData("{ x <- 1", 1, 9)]// Eof
+    [InlineData("{ x <- 1", 1, 9)]
     [InlineData("{ 5 }", 1, 3)]
     [InlineData("{ rzuć }", 1, 8)]
     [InlineData("{ wynik }", 1, 9)]
@@ -341,4 +341,25 @@ public sealed class ParserStatementsTests
         Assert.Throws<ParserException>(() =>
             ParseBlockText("{ powtórz(1) { x?.Run() { przerwij } } }"));
     }
+
+    [Theory]
+    [InlineData("k = 10", 5, "Oczekiwano '<-', '(', '.' lub '?.' po identyfikatorze, a znaleziono '='.")]
+    [InlineData("k <- 10 k = k + 1", 13, "Oczekiwano '<-', '(', '.' lub '?.' po identyfikatorze, a znaleziono '='.")]
+    [InlineData("a.pos = pos(1, 2)", 9, "Odczyt właściwości nie jest instrukcją. Oczekiwano '<-' lub wywołania metody, a znaleziono '='.")]
+    [InlineData("jeżeli (x <- 5) { }", 13, "Oczekiwano ')', a znaleziono '<-'.")]
+    [InlineData("powtórz (i <- 3) { }", 14, "Oczekiwano ')', a znaleziono '<-'.")]
+    [InlineData("np(x <- 1)", 8, "Oczekiwano ')', a znaleziono '<-'.")]
+    [InlineData("x <- y <- 1", 10, "Oczekiwano instrukcji, a znaleziono '<-'.")]
+    public void AssignmentConfusedWithComparison_IsSyntaxError(string source, int column, string description)
+    {
+        var ex = Assert.Throws<ParserException>(() => ParseBlockText("{ " + source + " }"));
+
+        Assert.Equal($"Błąd składni (linia 1, kol. {column}): {description}", ex.Message);
+    }
+
+    [Fact]
+    public void ComparisonOnTheRightOfAssignment_IsStoredAsLogicalValue() =>
+        Assert.Equal(
+            "(= y 5)",
+            AstPrinter.Inline(Assert.IsType<AssignmentStatement>(ParseSingleStatement("x <- y = 5")).Value));
 }

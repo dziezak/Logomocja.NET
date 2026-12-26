@@ -1,0 +1,15 @@
+(program
+  (start
+    (block
+      (try
+        (block
+          (assign ż (call GetŻółw "Nieistniejący"))
+          (call-on ż np 100))
+        (catch e
+          (block
+            (call pisz ($ "Nie udało się: " e)))))
+      (assign felek (call GetŻółw "Felek"))
+      (call? felek np 10)
+      (assign cel (?? (call? felek pozycja) (call pos 0 0)))
+      (assign kolor (?? (call? felek kolor) (call Kolor 0 0 0)))
+      (call pisz ($ "cel = " cel ", kolor = " kolor)))))

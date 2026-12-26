@@ -52,6 +52,39 @@ public sealed class CanvasTests
     }
 
     [Fact]
+    public void FillPointCount_CountsOnlyTheOpenFigure()
+    {
+        var turtle = new Turtle("a");
+        turtle.Forward(1);
+        Assert.Equal(0, turtle.FillPointCount);
+
+        turtle.BeginFill();
+        turtle.Forward(1);
+        turtle.IsPenDown = false;
+        turtle.Forward(1);
+        Assert.Equal(3, turtle.FillPointCount);
+
+        turtle.EndFill();
+        Assert.Equal(0, turtle.FillPointCount);
+    }
+
+    [Fact]
+    public void Count_FollowsAddedAndRemovedElements()
+    {
+        var world = new World();
+        world.CreateTurtle("a");
+        world.Do("a", t => t.Forward(1));
+        world.Do("logi", t => t.Forward(1));
+        Assert.Equal(2, world.Canvas.Count);
+
+        world.Canvas.ClearBy("a");
+        Assert.Equal(1, world.Canvas.Count);
+
+        world.Canvas.Clear();
+        Assert.Equal(0, world.Canvas.Count);
+    }
+
+    [Fact]
     public void CreateTurtleWithState_SetsEverythingAndRejectsDuplicate()
     {
         var world = new World();

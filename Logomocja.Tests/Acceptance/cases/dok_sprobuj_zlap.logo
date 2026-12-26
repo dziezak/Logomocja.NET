@@ -1,0 +1,7 @@
+start {
+    spróbuj {
+        pisz(10 / 0)
+    } złap (e) {
+        pisz("coś poszło nie tak")
+    }
+}

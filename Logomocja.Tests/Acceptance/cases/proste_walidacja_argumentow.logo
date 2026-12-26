@@ -1,0 +1,21 @@
+oto bezpieczny_wielokąt(boki, długość) {
+    jeżeli (boki < 3) {
+        rzuć "Wielokąt musi mieć co najmniej 3 boki!"
+    }
+    jeżeli (długość <= 0) {
+        rzuć $"Niepoprawna długość boku: {długość}"
+    }
+
+    powtórz(boki) {
+        np(długość)
+        pw(360 / boki)
+    }
+}
+
+start {
+    spróbuj {
+        bezpieczny_wielokąt(2, 50)
+    } złap (błąd) {
+        pisz($"Przechwycono: {błąd}")
+    }
+}

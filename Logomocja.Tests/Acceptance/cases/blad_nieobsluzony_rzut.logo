@@ -1,0 +1,9 @@
+oto sprawdź(x) {
+    jeżeli (x > 2) { rzuć $"za duże: {x}" }
+    wynik x
+}
+
+start {
+    pisz(sprawdź(1))
+    pisz(sprawdź(5))
+}

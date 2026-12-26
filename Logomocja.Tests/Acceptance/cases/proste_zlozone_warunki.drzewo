@@ -1,0 +1,22 @@
+(program
+  (start
+    (block
+      (assign x 4)
+      (assign y 10)
+      (assign ż (call GetŻółw "Ala"))
+      (if (oraz (lub (> x 1) (< y 0)) (nie (= x y)))
+        (block
+          (call pw 90)))
+      (if (= ż brak)
+        (block
+          (call pisz "brak żółwia")))
+      (if (= (call? ż nazwa) "Ala")
+        (block
+          (call pisz "to Ala")))
+      (if (= (?? (call? ż pozycja) (call pos 0 0)) (call pos 0 0))
+        (block
+          (call pisz "w punkcie startu")))
+      (assign dystans (+ (?? (call? ż x) 0) 10))
+      (if (lub (nie prawda) fałsz)
+        (block
+          (call pisz "nigdy"))))))

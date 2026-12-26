@@ -1,0 +1,13 @@
+start {
+    a <- 3
+    b <- 8
+    jeżeli (a < b) {
+        jeżeli (b > 5) {
+            pisz("a < b i b > 5")
+        } inaczej {
+            pisz("a < b i b <= 5")
+        }
+    } inaczej {
+        jeżeli (a = b) { }
+    }
+}

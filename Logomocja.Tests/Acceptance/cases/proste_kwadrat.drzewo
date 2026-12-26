@@ -1,0 +1,10 @@
+(program
+  (proc kwadrat (bok)
+    (block
+      (repeat 4
+        (block
+          (call np bok)
+          (call pw 90)))))
+  (start
+    (block
+      (call kwadrat 100))))

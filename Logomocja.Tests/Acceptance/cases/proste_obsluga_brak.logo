@@ -1,0 +1,15 @@
+start {
+    spróbuj {
+        ż <- GetŻółw("Nieistniejący")
+        ż.np(100)
+    } złap (e) {
+        pisz($"Nie udało się: {e}")
+    }
+
+    felek <- GetŻółw("Felek")
+    felek?.np(10)
+
+    cel <- felek?.pozycja() ?? pos(0, 0)
+    kolor <- felek?.kolor() ?? Kolor(0, 0, 0)
+    pisz($"cel = {cel}, kolor = {kolor}")
+}

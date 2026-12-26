@@ -1,0 +1,4 @@
+start {
+    # ten komentarz nie ma zamykającego hasha
+    x <- 10
+}

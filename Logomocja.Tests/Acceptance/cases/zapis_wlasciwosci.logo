@@ -1,0 +1,10 @@
+start {
+    ala <- żółw("Ala")
+    ala.color <- Kolor(255, 0, 0)
+    ala.pos <- pos(0, 50)
+    ala?.heading <- 90
+    nikt <- GetŻółw("Nikt")
+    nikt?.pos <- pos(10, 10)
+    nikt?.color <- ala.color
+    pisz($"{ala.pos} {ala.heading} {ala.color}")
+}

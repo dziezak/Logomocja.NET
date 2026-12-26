@@ -1,0 +1,4 @@
+start {
+    pisz("start")
+    jeżeli (1) { pisz("nigdy") }
+}

@@ -1,0 +1,21 @@
+(program
+  (proc bezpieczny_wielokąt (boki długość)
+    (block
+      (if (< boki 3)
+        (block
+          (throw "Wielokąt musi mieć co najmniej 3 boki!")))
+      (if (<= długość 0)
+        (block
+          (throw ($ "Niepoprawna długość boku: " długość))))
+      (repeat boki
+        (block
+          (call np długość)
+          (call pw (/ 360 boki))))))
+  (start
+    (block
+      (try
+        (block
+          (call bezpieczny_wielokąt 2 50))
+        (catch błąd
+          (block
+            (call pisz ($ "Przechwycono: " błąd))))))))

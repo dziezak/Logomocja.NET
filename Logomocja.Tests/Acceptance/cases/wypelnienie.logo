@@ -1,0 +1,16 @@
+start {
+    podnieś_pisak()
+    idź_do(-20, -20)
+    opuść_pisak()
+    kolor_pisaka(10, 20, 30)
+    kolor_wypełnienia(200, 100, 0)
+    grubość(2.5)
+    początek_wypełnienia()
+    powtórz (4) {
+        np(40)
+        pw(90)
+    }
+    koniec_wypełnienia()
+    okrąg(15)
+    ukryj_żółwia()
+}

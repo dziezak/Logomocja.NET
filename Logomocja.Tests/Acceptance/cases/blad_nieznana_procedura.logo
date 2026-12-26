@@ -1,0 +1,5 @@
+# Błąd w gałęzi, która się nie wykona, też jest wykrywany przed startem. #
+start {
+    pisz("nie wypisze się")
+    jeżeli (fałsz) { nieznana(1) }
+}

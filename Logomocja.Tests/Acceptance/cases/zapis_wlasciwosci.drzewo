@@ -1,0 +1,11 @@
+(program
+  (start
+    (block
+      (assign ala (call żółw "Ala"))
+      (assign-member (member ala color) (call Kolor 255 0 0))
+      (assign-member (member ala pos) (call pos 0 50))
+      (assign-member (member? ala heading) 90)
+      (assign nikt (call GetŻółw "Nikt"))
+      (assign-member (member? nikt pos) (call pos 10 10))
+      (assign-member (member? nikt color) (member ala color))
+      (call pisz ($ (member ala pos) " " (member ala heading) " " (member ala color))))))

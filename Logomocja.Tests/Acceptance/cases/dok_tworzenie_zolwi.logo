@@ -1,0 +1,5 @@
+start {
+    ala <- żółw("Ala")
+    bartek <- żółw("Bartek", pos(50, 0), 90, Kolor(255, 0, 0))
+    felek <- GetŻółw("Felek")      # brak, jeśli nie ma takiego żółwia #
+}

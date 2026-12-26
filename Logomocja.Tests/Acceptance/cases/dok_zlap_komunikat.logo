@@ -1,0 +1,8 @@
+start {
+    spróbuj {
+        ż <- GetŻółw("Nieistniejący")    # zwraca brak #
+        ż.np(10)                         # błąd wykonania: metoda na 'brak' #
+    } złap (błąd) {
+        pisz(błąd)
+    }
+}

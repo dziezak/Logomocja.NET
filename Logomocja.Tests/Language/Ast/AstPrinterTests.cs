@@ -154,9 +154,11 @@ public sealed class AstPrinterTests
         var member = new MemberAccessExpression(target, "pos", IsNullConditional: false, Pos);
         var nullSafeMember = new MemberAccessExpression(target, "pos", IsNullConditional: true, Pos);
         var assignMember = new MemberAssignmentStatement(member, new NumberLiteral(5, Pos), Pos);
+        var nullSafeAssignMember = new MemberAssignmentStatement(nullSafeMember, new NumberLiteral(5, Pos), Pos);
 
         Assert.Equal("(member a pos)", AstPrinter.Inline(member));
         Assert.Equal("(member? a pos)", AstPrinter.Inline(nullSafeMember));
         Assert.Equal("(assign-member (member a pos) 5)", AstPrinter.Print(assignMember));
+        Assert.Equal("(assign-member (member? a pos) 5)", AstPrinter.Print(nullSafeAssignMember));
     }
 }

@@ -1,0 +1,13 @@
+oto bezpieczna_pozycja(imię) {
+    ż <- GetŻółw(imię)
+    wynik ż?.pozycja() ?? pos(0, 0)
+}
+
+start {
+    nazwa_obcego <- GetŻółw("Bob")?.nazwa() ?? "nieznany"
+    pisz(nazwa_obcego)                                     # nieznany #
+
+    jeżeli (GetŻółw("Ala")?.pozycja() ?? pos(0, 0) = pos(0, 0)) {
+        pisz("w punkcie startu")
+    }
+}

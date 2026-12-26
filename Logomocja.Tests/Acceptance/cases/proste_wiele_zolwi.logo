@@ -1,0 +1,21 @@
+oto wielokąt(ż, boki, długość) {
+    powtórz(boki) {
+        ż.np(długość)
+        ż.pw(360 / boki)
+    }
+}
+
+start {
+    ala <- żółw("Ala")
+    bartek <- żółw("Bartek", pos(50, 0), 90, Kolor(255, 0, 0))
+
+    wielokąt(ala, 5, 80)
+    wielokąt(bartek, 3, 60)
+
+    bartek.Run() {
+        powtórz(8) {
+            np(40)
+            pw(45)
+        }
+    }
+}
