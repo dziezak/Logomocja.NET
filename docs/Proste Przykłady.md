@@ -18,76 +18,65 @@ start {
 ## Zmienne i operacje 
 ```
 start {
-	x <- 10
-	y <- x * 2
-	wartość <- losuj(x, y)
+    x <- 10
+    y <- x * 2
+    wartość <- (x + y) / 4
+    pisz($"{x} {y} {wartość}")      # 10 20 7.5 #
 }
 ```
 
 
-## Tablice
-### Podstawowe odwołanie
+## Pętle
+### Największa z trzech liczb
+```
+oto większa(a, b) {
+    jeżeli (a > b) {
+        wynik a
+    }
+    wynik b
+}
+
+start {
+    pisz($"max = {większa(większa(4, 9), 7)}")      # max = 9 #
+}
+```
+
+### Tabliczka mnożenia ( pętla w pętli )
 ```
 start {
-    mojTab <- tablica(10)
-    mojTab.ustaw(5, 1)   # szósty element, bo liczymy od 0 # 
-}
-```
-
-### Maksimum i odwracanie
-```
-oto maksimum(t, n) {
-    m <- t.na(0)
     i <- 1
-    powtórz(n - 1) {
-        jeżeli (t.na(i) > m) {
-            m <- t.na(i)
-        }
-        i <- i + 1
-    }
-    wynik m
-}
-
-oto odwróć(t, n) {
-    i <- 0
-    powtórz(n / 2) {
-        tmp <- t.na(i)
-        t.ustaw(i, t.na(n - 1 - i))
-        t.ustaw(n - 1 - i, tmp)
-        i <- i + 1
-    }
-}
-
-start {
-    t <- tablica(6)
-    i <- 0
-    powtórz(6) {
-        t.ustaw(i, losuj(1, 100))
-        i <- i + 1
-    }
-    pisz($"max = {maksimum(t, 6)}")
-    odwróć(t, 6)
-}
-```
-
-### Tablica dwuwymiarowa ( jeżeli będzie czas na implementację)
-
-```
-start {
-    n <- 4
-    m <- tablica(n)
-    i <- 0
-    powtórz(n) {
-        m.ustaw(i, tablica(n))
-        j <- 0
-        powtórz(n) {
-            m.na(i).ustaw(j, (i + 1) * (j + 1))
+    powtórz (4) {
+        wiersz <- ""
+        j <- 1
+        powtórz (4) {
+            wiersz <- wiersz + $"{i * j} "
             j <- j + 1
         }
+        pisz(wiersz)
         i <- i + 1
     }
-    pisz($"m.na(2).na(3) = {m.na(2).na(3)}")
-    m.na(0).ustaw(0, m.na(3).na(3) - m.na(1).na(1) * 2)
+}
+```
+
+wynik:
+
+```
+1 2 3 4 
+2 4 6 8 
+3 6 9 12 
+4 8 12 16 
+```
+
+### `przerwij` i `kontynuuj`
+```
+start {
+    i <- 0
+    powtórz (100) {
+        i <- i + 1
+        jeżeli (i % 2 = 0) { kontynuuj }     # tylko nieparzyste #
+        jeżeli (i > 7) { przerwij }          # koniec pętli #
+        pisz(i)                              # 1, 3, 5, 7 #
+    }
 }
 ```
 
@@ -154,22 +143,31 @@ start {
     
     # Dzięki wyższemu priorytetowi ?? nie wymaga już zewnętrznych nawiasów przed = ani + #
     jeżeli (ż?.pozycja() ?? pos(0, 0) = pos(0, 0)) { pisz("w punkcie startu") }
-    dystans <- ż?.x() ?? 0 + 10
+    dystans <- ż?.poz_x() ?? 0 + 10
     
     jeżeli (nie prawda lub fałsz) { pisz("nigdy") }
 }
 ```
 ### Złożone zagnieżdżenie wywołań wewnątrz argumentów funkcji
 ```
+oto dodaj(a, b) {
+    wynik a + b
+}
+
 start {
-    x <- losuj(mojatablica[dodaj(1, 2)], 100)
+    x <- dodaj(dodaj(1, 2), dodaj(3, dodaj(4, 5)))
+    pisz(x)                                    # 15 #
 }
 ```
 ### Złożone warunki logiczne z wywołaniem funkcji i negacją
 ```
+oto czy_gotowe(krok) {
+    wynik krok = 10
+}
+
 start {
     x <- 5
-    jeżeli (nie czy_gotowe() oraz x >= 0) { np(10) }
+    jeżeli (nie czy_gotowe(x) oraz x >= 0) { np(10) }
 }
 ```
 
@@ -186,16 +184,15 @@ oto gałąź(długość, poziom) {
     pw(60)
     gałąź(długość * 0.7, poziom - 1)
     lw(30)
-    cofnij(długość)
+    np(-długość)
 }
 
 start {
-    lw(90)
     gałąź(80, 6)
 }
 ```
 
-## interpolacja fizzbiz ( program z początku nauki )
+## interpolacja fizzbuzz ( program z początku nauki )
 ```
 oto fib(n) {
     jeżeli (n = 0 lub n = 1) {
@@ -251,6 +248,38 @@ start {
 }
 ```
 
+## Koła i właściwości żółwia
+
+```
+oto kwadrat(bok) {
+    powtórz (4) {
+        np(bok)
+        pw(90)
+    }
+}
+
+start {
+    ala <- żółw("Ala", pos(-150, 0), 0, Kolor(0, 90, 200))
+    powtórz (3) {
+        ala.kolor_wypełnienia(255, 200, 0)
+        ala.koło(20)                             # wypełnienie #
+        ala.okrąg(20)                            # obwódka #
+        ala.podnieś_pisak()
+        ala.idź_do(ala.poz_x() + 60, 0)
+        ala.opuść_pisak()
+    }
+
+    bob <- żółw("Bob")
+    bob.podnieś_pisak()
+    bob.pos <- pos(60, -20)
+    bob.opuść_pisak()
+    bob.color <- ala.color                       # ten sam kolor co Ala #
+    bob.kwadrat(40)                              # własna procedura jako metoda #
+
+    pisz($"{ala.name} jest w {ala.pos}")         # Ala jest w (30, 0) #
+}
+```
+
 ## Obsługa błędów
 
 ### Prosta obsługa błędów
@@ -292,7 +321,7 @@ start {
     pisz($"cel = {cel}, kolor = {kolor}")
 }
 ```
-### Obsługa błędu z funkcją domyślą żółwia
+### Obsługa błędu z domyślną pozycją żółwia
 ```
 oto bezpieczna_pozycja(imię) {
     ż <- GetŻółw(imię)
@@ -320,8 +349,7 @@ oto podziel(a, b) {
 start {
     spróbuj {
         spróbuj {
-            t <- tablica(3)
-            t[10] <- 1
+            x <- 10 / 0
         } złap (wewnętrzny) {
             pisz($"wewnętrzny błąd: {wewnętrzny}")
             ż <- GetŻółw("Nieistniejący")
@@ -339,6 +367,8 @@ start {
 
 # Mini przykłady 
 
+Tabela mówi o samej składni. Procedury `f`, `g` i `h` muszą być oczywiście zdefiniowane w programie.
+
 | Przykład                | Oczekiwany wynik           |
 | ----------------------- | -------------------------- |
 | x <- 1 + 2 * 3          | Poprawny                   |
@@ -346,15 +376,18 @@ start {
 | x <- nie prawda         | Poprawny                   |
 | x <- 10 < 20 oraz 5 > 2 | Poprawny                   |
 | x <- f(g(h(1)))         | Poprawny                   |
-| `x <- tab[a[b[c]]]`     | Poprawny                   |
-| `x <- tab[1 + 2 * 3]`   | Poprawny                   |
+| a.pos <- pos(1, 2)      | Poprawny                   |
+| a?.f().g()              | Poprawny                   |
 | f()                     | Poprawne wywołanie funkcji |
 | f(1,)                   | Błąd                       |
 | f(,1)                   | Błąd                       |
 | x <-                    | Błąd                       |
+| x <- 007                | Błąd                       |
+| x <- nie nie prawda     | Błąd                       |
 | jeżeli { }              | Błąd                       |
 | powtórz { }             | Błąd                       |
 | x <- 1 2                | Błąd                       |
+| a.pos                   | Błąd                       |
 
 ---
 
@@ -375,10 +408,6 @@ oto bezpieczny_wielokąt(boki, długość) {
     }
 }
 
-```
-
-
-```
 start {
     spróbuj {
         bezpieczny_wielokąt(2, 50)
@@ -391,23 +420,20 @@ start {
 ## Propagacja błędu i ponowne rzucenie (rzuć wewnątrz złap)
 
 ```
-oto pobierz_element(t, indeks, rozmiar) {
-    jeżeli (indeks < 0 lub indeks >= rozmiar) {
-        rzuć $"Indeks {indeks} poza zakresem [0..{rozmiar - 1}]"
+oto podziel_równo(długość, części) {
+    jeżeli (części < 1) {
+        rzuć $"Liczba części musi być dodatnia, a jest {części}"
     }
-    wynik t.na(indeks)
+    wynik długość / części
 }
 
 start {
-    t <- tablica(3)
-    t.ustaw(0, 10)
-
     spróbuj {
         spróbuj {
-            x <- pobierz_element(t, 5, 3)
+            x <- podziel_równo(100, 0)
         } złap (e) {
             pisz($"Log wewnętrzny: {e}")
-            rzuć $"Błąd krytyczny podczas odczytu: {e}"
+            rzuć $"Nie udało się podzielić odcinka: {e}"
         }
     } złap (główny_błąd) {
         pisz(główny_błąd)
@@ -416,30 +442,65 @@ start {
 ```
 
 # Problemy 
-## Ujemny indeks
+
+Programy z błędami i komunikaty, które wypisuje interpreter.
+
+## Ujemna liczba powtórzeń
 ```
-x <- tablica.na(-1)
+start {
+    powtórz (3 - 5) { np(10) }
+}
+```
+
+```
+Błąd wykonania (linia 2, kol. 16): Liczba powtórzeń musi być nieujemną liczbą całkowitą, otrzymano -2.
 ```
 
 ## Pusty argument w wywołaniu funkcji 
 ```
 start {
-    x <- max(10, )
+    np(10, )
 }
 ```
 
-## Pomylenie przypiania z poleceniem wywołania wewnątrz pętli 
+```
+Błąd składni (linia 2, kol. 12): Oczekiwano wyrażenia po ',', a znaleziono ')'.
+```
+
+## Pomylenie przypisania z porównaniem
 ```
 start {
     x < - 10
 }
 ```
 
+```
+Błąd składni (linia 2, kol. 7): Oczekiwano '<-', '(', '.' lub '?.' po identyfikatorze, a znaleziono '<'.
+```
+
+## Metoda na nieistniejącym żółwiu
+```
+start {
+    felek <- GetŻółw("Felek")
+    felek.np(10)
+}
+```
+
+```
+Błąd wykonania (linia 3, kol. 11): Metoda 'np' wywołana na wartości 'brak'. Czy chodziło o '?.'?
+```
+
 ## Brak dobrego korzystania z komentarzy 
 ```
 start {
-	# komentarz
-	x <- 1
-	pisz($"{x}")
+    # komentarz
+    x <- 1
+    pisz($"{x}")
 }
+```
+
+Komentarz trzeba zamknąć drugim `#`, inaczej sięga do końca pliku:
+
+```
+Błąd leksykalny (linia 2, kol. 5): Niezamknięty komentarz rozpoczęty tutaj.
 ```
