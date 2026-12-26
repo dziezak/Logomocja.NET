@@ -93,7 +93,8 @@ public sealed class Parser
 
 // FUNKCJE PROGRAMU:
     
-    // program = {definicja_procedury}, główny_blok;
+    // program = { definicja_procedury } , główny_blok ;
+    // główny_blok = "start" , blok ;
     public ProgramNode ParseProgram()
     {
         SourcePosition start = _current.Position;
@@ -153,7 +154,8 @@ public sealed class Parser
         }
     }
 
-    // tekst_interpolowany = '$"' , { fragment_tekstu | "{" , wyrażenie , "}" } , '"' ;
+    // tekst_interpolowany = '$"' , { znak_interpolowany | ucieczka | "{" , wyrażenie , "}" } , '"' ;
+    // Znaki i ucieczki między wyrażeniami lekser łączy w jeden token InterpolatedStringText.
     private Expression? TryParseInterpolated()
     {
         if (!Check(TokenType.InterpolatedStringStart))
@@ -189,7 +191,7 @@ public sealed class Parser
         return new InterpolatedString(parts, start.Position);
     }
 
-    // argumenty = wyrażenie , { "," , wyrażenie } ;
+    // lista_argumentów = wyrażenie , { "," , wyrażenie } ;
     private IReadOnlyList<Expression>? TryParseArguments()
     {
         Expression? first = TryParseExpression();
@@ -210,7 +212,7 @@ public sealed class Parser
         return args;
     }
     
-    // "(" , [ argumenty ] , ")"
+    // argumenty = "(" , [ lista_argumentów ] , ")" ;
     private IReadOnlyList<Expression>? TryParseCallArguments()
     {
         if (!Match(TokenType.LParen))
@@ -296,6 +298,7 @@ public sealed class Parser
     }
 
     // porównanie = suma , [ operator_porównania , suma ] ;
+    // operator_porównania = "=" | "<>" | "<" | ">" | "<=" | ">=" ;
     private Expression? TryParseComparison()
     {
         Expression? left = TryParseSum();
@@ -389,7 +392,7 @@ public sealed class Parser
         return left;
     }
 
-    // [ "-" ] , czynnik
+    // Fragment produkcji domyślna: [ "-" ] , czynnik
     private Expression? TryParseOptionalNegatedFactor()
     {
         if (Check(TokenType.Minus))
@@ -403,7 +406,7 @@ public sealed class Parser
         return TryParseFactor();
     }
         
-    // CallOrVar = identyfikator , [ "(" , [ argumenty ] , ")" ] ;
+    // CallOrVar = identyfikator , [ argumenty ] ;
     private Expression? TryParseCallOrVar(Expression? target = null, bool nullConditional = false)
     {
         if (!Check(TokenType.Identifier))
@@ -471,7 +474,8 @@ public sealed class Parser
         return new Block(statements, open.Position);
     }
     
-    // "(" , [ identyfikator , { "," , identyfikator } ] , ")"
+    // "(" , lista_parametrów , ")"
+    // lista_parametrów = [ identyfikator , { "," , identyfikator } ] ;
     private IReadOnlyList<string>? TryParseParameters()
     {
         if (!Match(TokenType.LParen))
@@ -661,9 +665,11 @@ public sealed class Parser
     }
 
     // instrukcja_id = identyfikator , "<-" , wyrażenie
-    //               | CallOrVar , { ( "." | "?." ) , CallOrVar } , [ ( "." | "?." ) , "Run" , "(" , ")" , blok ]
-    //               | CallOrVar , { ( "." | "?." ) , CallOrVar } , "." , identyfikator , "<-" , wyrażenie ;
-    // W drugiej alternatywie bez Run ostatni element musi być wywołaniem (sam odczyt nie jest instrukcją).
+    //               | odwołanie , "." , identyfikator , "<-" , wyrażenie
+    //               | odwołanie , ( "." | "?." ) , "Run" , "(" , ")" , blok
+    //               | [ odwołanie , ( "." | "?." ) ] , identyfikator , argumenty ;
+    // odwołanie = CallOrVar , { część_metody } ;
+    // Alternatywy mają wspólny początek, więc czytamy całe odwołanie, a o rodzaju instrukcji decyduje jego koniec.
     private Statement? TryParseIdentifierStatement()
     {
         if (!Check(TokenType.Identifier))
